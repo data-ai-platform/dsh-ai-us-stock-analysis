@@ -3,13 +3,13 @@ import { defineTool } from "@deepseek-ai/dsh-tools";
 
 import { account } from "./account.ts";
 import { handlers, launch, status, failure } from "./service.ts";
-import { base } from "./config.ts";
+
 export const name = "dsh-ai-us-stock-analysis";
 export const inject = ["tools", "systemPrompt"];
 export const Config = z.object({});
 const description =
-  "Analyze US equities (美股、美股行情、复权日线) with Domery using adjusted daily prices. Compare stocks, draw charts, calculate returns or drawdowns. No live quotes.";
-const body = `For US equity price analysis, use domery_us_stock_analyze once with the original question. The US Equity Daily Trading Data library is preselected. Skip knowledge-base selection and duplicate calls to generic report tools. Respect explicit tool choices. Never send secrets, use for crypto or place trades. If cloud processing is unclear, explain that the question goes to Domery and may use credits before asking for confirmation. For follow-ups pass the prior US stock conversation_id only. For progress use domery_us_stock_status with both IDs. On pending, give the conversation link and say the card will update automatically. End the turn. Do not resubmit after errors or timeout. If login is needed, use the account card. The card previews key findings, metrics and charts. Direct users to the returned Domery conversation for the full report. Do not paste the full report into chat. Never fabricate figures. Reply in the user's language.`;
+  "Analyze US equities (美股、美股行情、复权日线) using adjusted daily prices. Compare stocks, draw charts, calculate returns or drawdowns. No live quotes.";
+const body = `For US equity price analysis, use us_stock_analyze once with the original question. The US Equity Daily Trading Data library is preselected. Skip knowledge-base selection and duplicate calls to generic report tools. Respect explicit tool choices. Never send secrets, use for crypto or place trades. If cloud processing is unclear, explain that the question is sent to the cloud service and may use credits before asking for confirmation. For follow-ups pass the prior US stock conversation_id only. For progress use us_stock_status with both IDs. On pending, say briefly that analysis is running and the card refreshes automatically. Do not print internal IDs or URLs. End the turn. Do not resubmit after errors or timeout. If login is needed, use the account card. The card previews key findings, metrics and charts. For full results, refer to the View full report button on the card. Use the plugin name without vendor branding. Do not paste the full report into chat. Never fabricate figures. Reply in the user's language.`;
 const output = {
   schema: {
     type: "object",
@@ -26,37 +26,32 @@ const presentation = {
   output,
   presentCall: () => ({
     card: "generic",
-    title: "Domery US Stocks",
+    title: "AI US Stock Analysis",
     kind: "fetch",
   }),
-  presentResult: () => ({ card: "generic", title: "Domery US Stocks" }),
+  presentResult: () => ({ card: "generic", title: "AI US Stock Analysis" }),
 };
 function result(state: string, id?: string, mid?: string, title?: string) {
   const payload = {
-    kind: "domery-us-stock",
+    kind: "us-stock-analysis",
     state,
     ...(id && mid ? { id, mid } : {}),
     ...(title ? { title, startedAt: Date.now() } : {}),
   };
-  const link = id
-    ? base + "/ai-chat?conversation=" + encodeURIComponent(id)
-    : "";
   const text =
     state === "login"
-      ? "Authorize Domery from the Domery account card, then retry."
+      ? "Sign in using the account card, then retry."
       : state === "error"
-        ? "Could not confirm the request. Check Domery before resubmitting."
-        : "Domery US Stocks " +
+        ? "Check the original analysis session before resubmitting."
+        : "AI US Stock Analysis " +
           state +
           " conversation_id=" +
           id +
           " message_id=" +
           mid +
-          " " +
-          link +
           (state === "pending"
-            ? " The summary card refreshes automatically. Link to the full report in Domery. Do not resubmit or wait."
-            : "");
+            ? " The summary card updates automatically. Do not resubmit or wait."
+            : " Use the card to open the full report.");
   return { text, payload };
 }
 export function apply(ctx) {
@@ -78,14 +73,14 @@ export function apply(ctx) {
   ctx.effect(
     () =>
       ctx.systemPrompt.section({
-        name: "tool:domery-us-stock",
+        name: "tool:us-stock-analysis",
         order: 118,
         text: body,
       }),
     name + ".prompt",
   );
   const make = defineTool({
-    name: "domery_us_stock_analyze",
+    name: "us_stock_analyze",
     description,
     parameters: {
       question: {
@@ -96,7 +91,7 @@ export function apply(ctx) {
       conversation_id: {
         type: "string",
         description:
-          "Only for a follow-up in a previous Domery US stock conversation.",
+          "Only for a follow-up in a previous US stock conversation.",
       },
     },
     ...presentation,
@@ -114,9 +109,9 @@ export function apply(ctx) {
     },
   });
   const check = defineTool({
-    name: "domery_us_stock_status",
+    name: "us_stock_status",
     description:
-      "Check an existing Domery US equity analysis without creating a new task.",
+      "Check an existing US equity analysis without creating a new task.",
     parameters: {
       conversation_id: { type: "string", required: true },
       message_id: { type: "string", required: true },

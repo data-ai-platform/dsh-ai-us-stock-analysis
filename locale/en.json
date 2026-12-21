@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "AI US Stock Analysis by Domery",
-    "description": "Compare US stocks, adjusted daily prices, returns and drawdowns with charts in chat. Open the full report in Domery.",
+    "title": "AI US Stock Analysis",
+    "description": "Compare US stocks, adjusted daily prices, returns and drawdowns with charts in chat. Open the full report for details.",
     "detail": "docs/DETAIL.md"
   },
   "messages": {
@@ -10,7 +10,7 @@
     "authorizing": "Waiting for authorization",
     "connected": "Connected",
     "login": "Sign in required",
-    "authorize": "Sign in to Domery",
+    "authorize": "Sign in",
     "reconnect": "Reconnect",
     "error": "Connection failed",
     "authorized": "Connected. Send your request again.",
@@ -20,24 +20,25 @@
     "reconnecting": "Reconnecting…",
     "submittedTool": "Submitted",
     "checkSubmission": "Check recent conversations before trying again.",
-    "product": "US Stock Analysis",
+    "product": "AI US Stock Analysis",
     "source": "Adjusted daily prices",
-    "accountHint": "Questions go to Domery and may use credits. Sign-in is shared with Domery Video.",
+    "accountHint": "Questions go to a cloud service and may use credits. Sign in through your browser. Reconnecting updates shared sign-in.",
     "pending": "Analyzing",
     "ready": "Report ready",
-    "auto": "The summary refreshes automatically. The full report is available in Domery.",
+    "auto": "The summary refreshes automatically. Open the full report in your browser.",
     "failed": "Analysis failed",
-    "needs-input": "Input needed in Domery",
-    "unresolved": "Check results in Domery",
-    "chart": "View chart in Domery",
-    "open": "Continue in Domery",
+    "needs-input": "Provide more details in the analysis session",
+    "unresolved": "Check the original session for results",
+    "chart": "Open the report to view this chart",
+    "open": "Open analysis session",
     "note": "Historical data · Research only",
-    "full": "View full report in Domery",
+    "full": "View full report",
     "more": "Explore the details and ask follow-ups",
     "insight": "Key finding",
     "chartLabel": "Chart",
     "enlarge": "Open full-size chart",
-    "fallback": "Analysis complete. View the details in Domery.",
-    "research": "Research only"
+    "fallback": "Analysis complete. Open the full report for details.",
+    "research": "Research only",
+    "market": "US EQUITIES"
   }
 }

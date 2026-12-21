@@ -1,3 +1,4 @@
+import { language } from "./language.ts";
 import { summarize } from "./summary.ts";
 import { readFile } from "node:fs/promises";
 import { DomeryApiError, makeDomeryApi } from "./api.ts";
@@ -54,8 +55,7 @@ export function handlers(auth: ReturnType<typeof account>) {
       return json({}, 415);
     try {
       const { action, id, mid, locale } = await request.json();
-      if (action === "login")
-        return json(await auth.login(locale === "zh" ? "zh" : "en"));
+      if (action === "login") return json(await auth.login(language(locale)));
       if (action === "account") return json(await auth.status());
       if (!valid(id) || !valid(mid)) return json({}, 400);
       if (action === "status")

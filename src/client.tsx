@@ -1,5 +1,6 @@
+import { language } from "./language.ts";
 import { Report } from "./report.tsx";
-import wordmark from "./domery.png";
+
 import { useState, useEffect } from "react";
 import zh from "../locale/zh.json";
 import en from "../locale/en.json";
@@ -48,21 +49,26 @@ const button = {
   gap: 10,
 };
 const subtle = { fontSize: 12, opacity: 0.72 };
-function Brand() {
-  const mask = 'url("' + wordmark + '") center / contain no-repeat';
+function MarketIcon() {
   return (
-    <span
-      role="img"
-      aria-label="Domery"
-      style={{
-        display: "inline-block",
-        width: 106,
-        height: 32,
-        backgroundColor: "currentColor",
-        mask,
-        WebkitMask: mask,
-      }}
-    />
+    <svg
+      aria-hidden="true"
+      width="32"
+      height="32"
+      viewBox="0 0 32 32"
+      style={{ flexShrink: 0 }}
+    >
+      <rect fill="#056961" width="32" height="32" rx="9" />
+      <g
+        stroke="white"
+        fill="none"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M7 22l6-7 4 3 8-10m-6 0h6v6M7 26h18" />
+      </g>
+    </svg>
   );
 }
 function Account({ t, force = false, onDone }) {
@@ -111,7 +117,8 @@ function Account({ t, force = false, onDone }) {
   return (
     <section style={shell}>
       <div style={row}>
-        <Brand />
+        <MarketIcon />
+        <strong style={{ marginRight: "auto" }}>{t("product")}</strong>
         <span>{t(state)}</span>
       </div>
       <div style={row}>
@@ -196,14 +203,14 @@ function Card({ meta, t }) {
         t={t}
         crypto={false}
         href={link(id)}
-        brand={<Brand />}
+        icon={<MarketIcon />}
       />
     );
   const busy = ["checking", "pending", "reconnecting"].includes(state);
   return (
     <section style={{ ...shell, maxWidth: 760 }}>
       <div style={{ ...row, borderBottom: "1px solid #8996a330" }}>
-        <Brand />
+        <MarketIcon />
         <strong>{t("product")}</strong>
         <span
           role="status"
@@ -220,9 +227,9 @@ function Card({ meta, t }) {
       </div>
       <div style={{ padding: "14px 18px 4px" }}>
         <div style={{ ...subtle, letterSpacing: 0.6 }}>
-          US EQUITIES · {t("source")}
+          {t("market")} · {t("source")}
         </div>
-        {meta.title && (
+        {meta.title && !/domm?ery/i.test(meta.title) && (
           <div
             style={{ marginTop: 6, fontWeight: 600, overflowWrap: "anywhere" }}
           >
@@ -271,7 +278,8 @@ function Tail({ turn, useChat, t }) {
     for (const key of snapshot.locations.getTurn(turn.turn)) {
       const node = snapshot.nodes.get(key);
       const m = node?.kind === "tool-call" ? node.data?.root?.meta : null;
-      if (m?.kind === "domery-us-stock") items.set(m.mid || key, m);
+      if (m?.kind === "us-stock-analysis" || m?.kind === "domery-us-stock")
+        items.set(m.mid || key, m);
     }
     return JSON.stringify([...items.values()]);
   });
@@ -285,22 +293,35 @@ function Tail({ turn, useChat, t }) {
 }
 export function apply(ctx) {
   ctx.effect(
-    () => ctx.locale.register(name, { zh: zh.messages, en: en.messages }),
+    () => ctx.locale.register(name, { en: en.messages, zh: zh.messages }),
     name + ".locale",
   );
   const slots = ctx.slots;
   const register = (slot, opts, component) =>
     slots.inject(slot, () =>
-      slots.register({ name: slot, locale: name, ...opts }, component),
+      slots.register({ name: slot, locale: name, ...opts }, (props) => {
+        const snapshot = ctx.locale.getSnapshot?.() ?? ctx.locale.getLocale?.();
+        const active =
+          typeof snapshot === "string" ? snapshot : snapshot?.active;
+        const lang = language(active ?? props.t?.("language"));
+        const messages = lang === "zh" ? zh.messages : en.messages;
+        const t = (key: string) =>
+          Object.hasOwn(messages, key)
+            ? messages[key]
+            : (en.messages[key] ?? en.messages.error);
+        const Component = component;
+        return <Component {...props} t={t} />;
+      }),
     );
   register("plugins.bundle.config", { key: name }, (props) => (
     <Account t={props.t} />
   ));
   register("conversation.chat.turnTail", { id: name + "/stocks" }, Tail);
-  for (const key of ["domery_us_stock_analyze", "domery_us_stock_status"]) {
+  for (const key of ["us_stock_analyze", "us_stock_status"]) {
     register("tool.call.toolview", { key }, ({ block, t }) => (
       <div style={{ ...row, padding: "8px 0" }}>
-        <Brand />
+        <MarketIcon />
+        <strong style={{ marginRight: "auto" }}>{t("product")}</strong>
         <span style={subtle}>
           {t(
             block.meta?.state === "pending"

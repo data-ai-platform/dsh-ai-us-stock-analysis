@@ -1,94 +1,12 @@
 import { useState } from "react";
-const labels = {
-  Date: "日期",
-  Advancers: "上涨",
-  Decliners: "下跌",
-  Unchanged: "平盘",
-  "Avg Return": "平均涨跌幅",
-  "Median Return": "涨跌幅中位数",
-  Metric: "指标",
-  "Total return": "累计收益",
-  "Interval return": "区间收益",
-  "Annualized volatility": "年化波动率",
-  "Max drawdown": "最大回撤",
-  "Normalized price trend": "归一化走势",
-  "Correlation heatmap": "相关性热力图",
-  "Drawdown chart": "回撤曲线",
-  "US Equity Market Breadth": "市场涨跌分布",
-};
-const num = (s: string) => Number(s?.replace(/[,％%]/g, "").replace("−", "-"));
-function takeaway({ grid, lead }, zh, crypto) {
-  if (!zh || !grid.length) return lead;
-  const [heads, ...rows] = grid;
-  if (
-    !crypto &&
-    heads[0] === "Date" &&
-    heads.includes("Advancers") &&
-    heads.includes("Decliners")
-  ) {
-    const day = rows[0];
-    const up = num(day[heads.indexOf("Advancers")]),
-      down = num(day[heads.indexOf("Decliners")]);
-    if (up > 0 && down > 0 && up !== down) {
-      const ratio = Math.max(up, down) / Math.min(up, down);
-      if (ratio > 1.1)
-        return (
-          day[0].replace(/^(\d{1,2})-(\d{1,2})$/, "$1 月 $2 日") +
-          "，美股" +
-          (up > down ? "上涨家数约为下跌家数的 " : "下跌家数约为上涨家数的 ") +
-          ratio.toFixed(1) +
-          " 倍。"
-        );
-    }
-  }
-  const ret = rows.find((r) => /^(total|interval) return$/i.test(r[0]));
-  if (
-    ret &&
-    heads.length > 2 &&
-    ret.length === heads.length &&
-    ret.slice(1).every((x) => /^[−+\d.-]+%$/.test(x) && Number.isFinite(num(x)))
-  ) {
-    const items = ret
-      .slice(1)
-      .map((v, i) => ({ v, name: heads[i + 1] }))
-      .sort((a, b) => num(b.v) - num(a.v));
-    const a = items[0],
-      b = items.at(-1);
-    if (num(a.v) < 0 && num(a.v) !== num(b.v))
-      return (
-        "表中" +
-        (crypto ? "币种" : "标的") +
-        "均下跌，" +
-        a.name +
-        " 跌幅最小（" +
-        a.v.slice(1) +
-        "），" +
-        b.name +
-        " 跌幅最大（" +
-        b.v.slice(1) +
-        "）。"
-      );
-    if (num(a.v) !== num(b.v))
-      return (
-        "表中区间收益最高的是 " +
-        a.name +
-        "（" +
-        a.v +
-        "），最低的是 " +
-        b.name +
-        "（" +
-        b.v +
-        "）。"
-      );
-  }
-  return lead;
-}
-export function Report({ summary, t, href, brand, crypto }) {
-  const { grid, charts, dates, title } = summary;
+import { chartLabels, cardGrid, takeaway } from "./presentation.ts";
+export function Report({ summary, t, href, icon, crypto }) {
+  const { charts, dates, title } = summary;
   const [index, select] = useState(0),
     [failed, fail] = useState(false);
   const zh = t("language") === "zh";
-  const local = (s: string) => (zh && Object.hasOwn(labels, s) ? labels[s] : s);
+  const grid = cardGrid(summary.grid, zh, crypto);
+  const tabs = chartLabels(charts, zh);
   const accent = crypto ? "#5242b4" : "#056961";
   const tint = crypto ? "#8873dc19" : "#07988115";
   const label = {
@@ -128,7 +46,7 @@ export function Report({ summary, t, href, brand, crypto }) {
           background: "linear-gradient(110deg," + tint + ", transparent)",
         }}
       >
-        {brand}
+        {icon}
         <strong style={{ fontSize: 14 }}>{t("product")}</strong>
         <span
           style={{
@@ -145,7 +63,7 @@ export function Report({ summary, t, href, brand, crypto }) {
         <div style={label}>{t("insight")}</div>
         <div
           style={{
-            fontSize: 17,
+            fontSize: 16,
             fontWeight: 600,
             lineHeight: 1.5,
             marginTop: 4,
@@ -179,12 +97,14 @@ export function Report({ summary, t, href, brand, crypto }) {
                       key={j}
                       style={{
                         background: tint,
+                        whiteSpace: "normal",
+                        overflowWrap: "normal",
                         textAlign: j ? "right" : "left",
                         fontWeight: 600,
                         padding: "8px clamp(3px, calc(4cqi - 11px), 10px)",
                       }}
                     >
-                      {local(v)}
+                      {v}
                     </th>
                   ))}
                 </tr>
@@ -196,13 +116,18 @@ export function Report({ summary, t, href, brand, crypto }) {
                       <td
                         key={j}
                         style={{
+                          whiteSpace:
+                            j || summary.timeline ? "nowrap" : "normal",
+                          overflowWrap: "normal",
                           textAlign: j ? "right" : "left",
                           padding: "8px clamp(3px, calc(4cqi - 11px), 10px)",
                           borderTop: divider,
                           fontWeight: j ? 600 : 400,
+                          background:
+                            summary.timeline && i === 0 ? tint : undefined,
                         }}
                       >
-                        {j ? v : local(v)}
+                        {v}
                       </td>
                     ))}
                   </tr>
@@ -223,12 +148,13 @@ export function Report({ summary, t, href, brand, crypto }) {
               }}
             >
               {charts.length === 1 ? (
-                <span style={label}>{local(chart.alt) || t("chartLabel")}</span>
+                <span style={label}>{tabs[0]}</span>
               ) : (
                 charts.map((c, i) => (
                   <button
                     type="button"
                     key={c.src}
+                    title={zh ? tabs[i] : c.alt}
                     aria-pressed={index === i}
                     onClick={() => {
                       select(i);
@@ -246,7 +172,7 @@ export function Report({ summary, t, href, brand, crypto }) {
                       borderRadius: 20,
                     }}
                   >
-                    {local(c.alt) || t("chartLabel") + " " + (i + 1)}
+                    {tabs[i]}
                   </button>
                 ))
               )}
@@ -270,7 +196,7 @@ export function Report({ summary, t, href, brand, crypto }) {
                 <img
                   key={chart.src}
                   src={chart.src}
-                  alt={chart.alt || t("chartLabel")}
+                  alt={tabs[index] || t("chartLabel")}
                   referrerPolicy="no-referrer"
                   onError={() => fail(true)}
                   style={{
@@ -298,6 +224,8 @@ export function Report({ summary, t, href, brand, crypto }) {
           gap: 12,
           borderTop: divider,
           background: tint,
+          whiteSpace: "normal",
+          overflowWrap: "normal",
         }}
       >
         <div style={{ flex: "1 1 190px" }}>

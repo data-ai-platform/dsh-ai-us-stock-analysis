@@ -58,7 +58,7 @@ test("OAuth2: 授权链接、回调换 token、落盘与等待结果", async () 
         );
       },
     });
-    const start = oauth.startLogin();
+    const start = oauth.startLogin("zh-CN");
     assert.equal(start.status, "pending");
     assert.equal(
       start.redirectUri,
@@ -87,7 +87,7 @@ test("OAuth2: 授权链接、回调换 token、落盘与等待结果", async () 
     const challenge = authorizeUrl.searchParams.get("code_challenge");
     assert.ok(state);
     assert.ok(challenge);
-    assert.equal(oauth.startLogin().authorizeUrl, start.authorizeUrl);
+    assert.equal(oauth.startLogin("zh-CN").authorizeUrl, start.authorizeUrl);
 
     const response = fakeResponse();
     await oauth.handleCallback(
@@ -98,7 +98,9 @@ test("OAuth2: 授权链接、回调换 token、落盘与等待结果", async () 
       response,
     );
     assert.equal(response.status, 200);
-    assert.match(response.body, /Domery 授权成功/);
+    assert.match(response.body, /授权成功/);
+    assert.match(response.body, /lang="zh-CN"/);
+    assert.doesNotMatch(response.body, /domm?ery/i);
     // 临时授权端口会关闭，不能将它作为返回地址。
     assert.match(response.body, /href="dsh:\/\/open"/);
     assert.match(response.body, /返回 DSH 客户端/);
@@ -153,7 +155,8 @@ test("OAuth2: state 不匹配不触发换 token", async () => {
       response,
     );
     assert.equal(response.status, 400);
-    assert.match(response.body, /授权请求已失效/);
+    assert.match(response.body, /Authorization request expired/);
+    assert.match(response.body, /lang="en"/);
     assert.equal(calls, 0);
     assert.equal((await oauth.waitForLogin(0)).status, "pending");
     await assert.rejects(() => readFile(config.tokenFile, "utf8"));

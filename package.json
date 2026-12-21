@@ -1,7 +1,7 @@
 {
   "name": "dsh-ai-us-stock-analysis",
-  "version": "0.2.0",
-  "description": "Analyze US stock prices, returns and drawdowns with Domery in DeepSeek Harness.",
+  "version": "0.2.3",
+  "description": "Analyze US stock prices, returns and drawdowns in DeepSeek Harness.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -39,8 +39,8 @@
   "dshx": {
     "contributes": {
       "tools": [
-        "domery_us_stock_analyze",
-        "domery_us_stock_status"
+        "us_stock_analyze",
+        "us_stock_status"
       ]
     }
   },
@@ -66,7 +66,6 @@
     "dsh",
     "dsh-plugin",
     "deepseek-harness",
-    "domery",
     "us-stocks",
     "stock-analysis"
   ],
