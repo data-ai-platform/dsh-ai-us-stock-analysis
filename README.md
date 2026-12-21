@@ -1,24 +1,61 @@
 # AI US Stock Analysis
 
+[简体中文](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/blob/main/README.zh.md) · [Mac ZIP](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.2.3/dsh-ai-us-stock-analysis-0.2.3-mac.zip) · [DSH .tgz](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.2.3/dsh-ai-us-stock-analysis-0.2.3.tgz)
 
-DeepSeek Harness 0.3 桌面插件。通过云端分析接口使用 US Equity Daily Trading Data 复权日线。无专属 Skill，不提供实时行情和交易。以实际返回的日期、缺失记录和价格口径为准。
+Which of five stocks gained ground, and which fell furthest from its peak? Compare them over the same 60 trading days, then switch from indexed prices to a correlation heatmap.
 
-## 0.2.3 · 分析摘要
+> Compare NVDA, AAPL, MSFT, TSLA and GOOGL over the last 60 trading days. Analyze cumulative returns, annualized volatility, maximum drawdown and correlations. Generate a normalized price chart and a correlation heatmap.
 
-DSH 展示简短结论、精选指标和可切换的图表。点击图表放大，点击「查看完整报告」打开原会话，核对计算口径、完整数据和分析依据。摘要由本机从 Markdown 提取，不额外请求模型。原报告结构不同或图片无法访问时，可直接打开原会话。报告正文沿用云端语言设置。
+[![NVDA, AAPL, MSFT, TSLA and GOOGL over 60 trading days](https://raw.githubusercontent.com/data-ai-platform/dsh-ai-us-stock-analysis/main/assets/tour-en.gif)](https://raw.githubusercontent.com/data-ai-platform/dsh-ai-us-stock-analysis/main/assets/comparison-en.png)
 
-The plugin name stays in English. Controls follow the DSH interface language, with English as the fallback. Cloud report content follows the service settings.
+[Indexed prices](https://raw.githubusercontent.com/data-ai-platform/dsh-ai-us-stock-analysis/main/assets/comparison-en.png) · [Correlation heatmap](https://raw.githubusercontent.com/data-ai-platform/dsh-ai-us-stock-analysis/main/assets/correlation-en.png) · Historical example, 2026-09-25 – 2026-12-18
 
-## 安装和试用
+## Get started
 
-Mac 用户先启动一次 DeepSeek Harness，退出后解压安装包，双击 install.command（或在解压目录执行 bash install.command）。脚本备份 desktop 配置并使用本地 DSH 的 pnpm 添加插件。重新打开 DSH，在插件设置中检查登录状态。浏览器和 DSH 需在同一台机器上。重新授权会影响其他共用登录的插件。问题会发送至云端，可能消耗账号额度。
+Use DeepSeek Harness 0.3 and a cloud account. **Your question goes to the cloud service and may use account credits.** Run DSH and your browser on the same computer.
 
-> 用 AI US Stock Analysis 对比 NVDA 和 AAPL 最近 30 个共同交易日的复权收盘价，列出涨跌幅和最大回撤，绘制起点为 100 的对比图，用中文回答。
+1. **Mac desktop:** Start DSH once, then quit. Extract the [Mac installer](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.2.3/dsh-ai-us-stock-analysis-0.2.3-mac.zip) and run `bash install.command` in the extracted folder. The installer backs up your desktop profile. Alternatively, download the [plugin package](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.2.3/dsh-ai-us-stock-analysis-0.2.3.tgz) and install it by local path in DSH.
+2. Restart DSH. Open **Plugins → AI US Stock Analysis → Sign in** and authorize in your browser.
+3. Send the prompt above. The card checks progress every 12 seconds while the chat is open. Analysis continues in the cloud if you leave.
+4. Switch charts or select a chart to enlarge it. Choose **View full report** to inspect the methodology and ask follow-up questions in the original session.
 
-> 在刚才的美股分析会话里把时间延长到 90 个交易日。
+## Two more prompts
 
-打开对话时卡片每 12 秒检查一次进度，20 分钟后可手动刷新。失败时先检查原会话，避免重复扣费。图表仅加载受信任域名下的图片。未展示的产物可通过原会话查看。安装多个分析插件时可在提问中指明插件名。
+- How many US stocks rose and fell in the last five sessions? Show the median daily return and flag gaps in coverage.
+- Compare AAPL and MSFT over the last 30 common trading days. Plot both starting at 100 and identify each maximum drawdown.
 
-## Development
+## Reading the report
 
-Use Node 22.18+ and npm. Run npm ci, npm test, npm run pack:mac. Release archives appear under dist/. Tests use mock data. Only us_stock_analyze submits a question. us_stock_status checks a specific message. OAuth and host integration adapted from data-ai-platform/dsh-ai-video-generator and dsh-ai-visual-data-report.
+Adjusted daily closing prices from US Equity Daily Trading Data. Check the latest session, adjustment basis and any missing dates. For comparisons, ask for trading days shared by all tickers. Historical data is for research only. The plugin has no live quotes or order execution.
+
+The card extracts highlights locally from the cloud report. Time series show recent rows first. Available charts depend on the response. The interface supports English and Chinese and defaults to English. Report text and chart labels may use a different language.
+
+## Troubleshooting
+
+- **Updates paused?** Select Refresh after 20 minutes. If submission was interrupted, check the original session before retrying to avoid a second charge.
+- **Missing chart or metric?** Open the full report to check coverage or view charts that could not load in chat.
+- **Sign-in stuck?** Complete authorization on the DSH computer. The callback uses a temporary loopback address. Reconnect in plugin settings if access expires.
+
+## Data and permissions
+
+The plugin sends your question, dataset ID and analysis instructions to the cloud service. Follow-ups include the conversation ID. The plugin reads the matching response and loads chart images. Credentials are stored in a local file shared by compatible plugins and profiles under the same OS user. Use a trusted computer. Keep credentials and private account details out of prompts and issue reports.
+
+## Build from source
+
+Run these commands at the repository root with Node.js 22.18+ and npm. Tests use fixtures and do not submit cloud analyses.
+
+```sh
+npm ci
+npm test
+npm run check:package
+```
+
+With the DSH CLI installed, add your local build to the web profile.
+
+```sh
+dsh plugin --profile web add "file:$PWD/dist/dsh-ai-us-stock-analysis-0.2.3.tgz"
+```
+
+For the desktop archive, run `npm run pack:mac`. The installer and package appear in `dist/`.
+
+OAuth and host integration adapted from [AI Visual Data Report](https://github.com/data-ai-platform/dsh-ai-visual-data-report) and [AI Video Generator](https://github.com/data-ai-platform/dsh-ai-video-generator). [Report an issue](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/issues).

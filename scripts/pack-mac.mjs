@@ -12,6 +12,7 @@ if (!installer.includes('archive="' + release + '.tgz"'))
 copyFileSync("scripts/install.command", "dist/install.command");
 chmodSync("dist/install.command", 0o755);
 copyFileSync("README.md", "dist/README.md");
+copyFileSync("README.zh.md", "dist/README.zh.md");
 execFileSync(
   "zip",
   [
@@ -19,6 +20,7 @@ execFileSync(
     release + "-mac.zip",
     release + ".tgz",
     "README.md",
+    "README.zh.md",
     "install.command",
   ],
   { cwd: "dist" },
