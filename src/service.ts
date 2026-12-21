@@ -1,0 +1,68 @@
+import { summarize } from "./summary.ts";
+import { readFile } from "node:fs/promises";
+import { DomeryApiError, makeDomeryApi } from "./api.ts";
+import { base, settings } from "./config.ts";
+import { start, inspect, valid } from "./stock.ts";
+import type { account } from "./account.ts";
+export function client(signal?: AbortSignal) {
+  return readFile(settings.tokenFile, "utf8")
+    .catch(() => "")
+    .then((raw) => {
+      const token = raw.trim();
+      if (!token) throw new DomeryApiError("auth", "Missing credentials");
+      return makeDomeryApi(
+        {
+          apiUrl: base + "/external/abi_shakespeare/openapi/open/skills",
+          timeoutMs: 30000,
+          token,
+        },
+        fetch,
+        signal,
+      );
+    });
+}
+export function failure(e: unknown) {
+  return e instanceof DomeryApiError && e.kind === "auth" ? "login" : "error";
+}
+export async function launch(q: string, id?: string, signal?: AbortSignal) {
+  return start(await client(signal), q, id);
+}
+export async function status(id: string, mid: string, signal?: AbortSignal) {
+  const result = await inspect(await client(signal), id, mid);
+  if (result.state !== "ready" || !result.content) return result;
+  try {
+    return { state: "ready", summary: summarize(result.content) };
+  } catch {
+    return {
+      state: "ready",
+      summary: { title: "", dates: "", lead: "", grid: [], charts: [] },
+    };
+  }
+}
+function json(value: unknown, code = 200) {
+  return Response.json(value, {
+    status: code,
+    headers: { "cache-control": "no-store" },
+  });
+}
+export function handlers(auth: ReturnType<typeof account>) {
+  return async (request: Request) => {
+    if (
+      request.method !== "POST" ||
+      !request.headers.get("content-type")?.startsWith("application/json")
+    )
+      return json({}, 415);
+    try {
+      const { action, id, mid, locale } = await request.json();
+      if (action === "login")
+        return json(await auth.login(locale === "zh" ? "zh" : "en"));
+      if (action === "account") return json(await auth.status());
+      if (!valid(id) || !valid(mid)) return json({}, 400);
+      if (action === "status")
+        return json(await status(id, mid, request.signal));
+      return json({}, 400);
+    } catch (e) {
+      return json({ state: failure(e) }, failure(e) === "login" ? 401 : 502);
+    }
+  };
+}

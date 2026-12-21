@@ -1,0 +1,43 @@
+{
+  "meta": {
+    "title": "AI 美股分析 · Domery",
+    "description": "比较美股复权日线、收益与回撤，在对话中查看结论、关键指标和图表，前往 Domery 阅读完整报告。",
+    "detail": "docs/DETAIL.zh.md"
+  },
+  "messages": {
+    "language": "zh",
+    "checking": "正在连接…",
+    "authorizing": "等待浏览器授权",
+    "connected": "已登录",
+    "login": "需要登录",
+    "authorize": "登录 Domery",
+    "reconnect": "重新授权",
+    "error": "连接失败",
+    "authorized": "已登录，请重新发送需求",
+    "stopped": "已停止",
+    "paused": "自动更新已暂停",
+    "retry": "刷新",
+    "reconnecting": "正在重新连接…",
+    "submittedTool": "已提交",
+    "checkSubmission": "请先查看近期会话，避免重复提交。",
+    "product": "美股分析",
+    "source": "复权日线",
+    "accountHint": "分析问题会发送至 Domery，可能消耗账号额度。与视频插件共用 Domery 登录。",
+    "pending": "正在分析",
+    "ready": "分析完成",
+    "auto": "分析完成后将自动显示摘要，完整报告保存在 Domery。",
+    "failed": "分析失败",
+    "needs-input": "请在 Domery 补充信息",
+    "unresolved": "请在 Domery 查看结果",
+    "chart": "请在 Domery 查看图表",
+    "open": "在 Domery 继续分析",
+    "note": "历史日线数据 · 仅供研究",
+    "full": "在 Domery 查看完整报告",
+    "more": "查看分析细节，继续追问",
+    "insight": "核心结论",
+    "chartLabel": "分析图表",
+    "enlarge": "打开原图",
+    "fallback": "分析已完成，请在 Domery 查看详情。",
+    "research": "仅供研究"
+  }
+}
