@@ -1,3 +1,4 @@
+import { groupResults } from "./turn.ts";
 import { language } from "./language.ts";
 import { Report } from "./report.tsx";
 
@@ -188,20 +189,49 @@ function Card({ meta, t }) {
   }, [id, mid, round]);
   const { state } = job;
   const [html, setHtml] = useState("");
+  const [extra, setExtra] = useState({});
   const ready = state === "ready" || meta.state === "ready";
+  // Older cards persisted false for Python dashboards. Recheck them by message.
+  const targets = JSON.stringify(
+    (meta.parts ?? [meta]).map((m) => ({
+      mid: m.mid,
+      board: m.hasDashboard !== false || !m.matchedInventory,
+      images: m.hasImages,
+    })),
+  );
   useEffect(() => {
-    if (!id || !mid || !ready || meta.hasDashboard === false) return;
+    if (!id || !mid || !ready) return;
     let stop = false;
-    call("dashboard", { id, mid })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((v) => {
-        if (!stop && typeof v?.html === "string") setHtml(v.html);
-      })
-      .catch(() => {});
+    const messages = JSON.parse(targets);
+    for (const m of messages) {
+      if (m.mid !== mid && m.images)
+        call("status", { id, mid: m.mid })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((v) => {
+            if (!stop && v?.summary)
+              setExtra((old) => ({ ...old, [m.mid]: v.summary }));
+          })
+          .catch(() => {});
+    }
+    async function load() {
+      for (const m of messages.reverse()) {
+        if (stop) return;
+        if (!m.board) continue;
+        try {
+          const res = await call("dashboard", { id, mid: m.mid });
+          const v = res.ok ? await res.json() : null;
+          if (!stop && v?.html) {
+            setHtml(v.html);
+            return;
+          }
+        } catch {}
+      }
+    }
+    load();
     return () => {
       stop = true;
     };
-  }, [id, mid, ready, meta.hasDashboard]);
+  }, [id, mid, ready, targets]);
   if (
     state === "login" &&
     !(
@@ -228,9 +258,14 @@ function Card({ meta, t }) {
   )
     return (
       <Report
+        terminal={meta.terminal}
         question={meta.title}
         html={html}
         summary={job.summary || meta.compact}
+        supplements={meta.parts?.slice(1).map((m) => ({
+          summary: extra[m.mid] ?? m.compact,
+          preview: m.preview,
+        }))}
         preview={meta.preview}
         steps={meta.steps}
         t={t}
@@ -297,19 +332,21 @@ function Card({ meta, t }) {
     </section>
   );
 }
+function reports(snapshot, turn, bridge = false) {
+  const entries = [];
+  for (const key of snapshot.locations.getTurn(turn)) {
+    const node = snapshot.nodes.get(key);
+    if (bridge && node?.kind === "turn-tail") return [];
+    const m = node?.kind === "tool-call" ? node.data?.root?.meta : null;
+    if (m?.kind === "us-stock-analysis" || m?.kind === "domery-us-stock")
+      entries.push(m);
+  }
+  return groupResults(entries);
+}
 function Tail({ turn, useChat, t }) {
-  const serialized = useChat((snapshot) => {
-    const items = new Map();
-    for (const key of snapshot.locations.getTurn(turn.turn)) {
-      const node = snapshot.nodes.get(key);
-      const m = node?.kind === "tool-call" ? node.data?.root?.meta : null;
-      if (m?.kind === "us-stock-analysis" || m?.kind === "domery-us-stock") {
-        const id = m.mid ? JSON.stringify([m.id, m.mid]) : key;
-        if (!items.get(id)?.compact || m.compact) items.set(id, m);
-      }
-    }
-    return JSON.stringify([...items.values()]);
-  });
+  const serialized = useChat((snapshot) =>
+    JSON.stringify(reports(snapshot, turn.turn)),
+  );
   return (
     <>
       {JSON.parse(serialized).map((meta, i) => (
@@ -319,20 +356,16 @@ function Tail({ turn, useChat, t }) {
   );
 }
 function ResultBridge({ meta, t, useChat }) {
-  // DSH publishes turnTail only at turn/end. Keep the report visible during the assistant reply.
-  const active = useChat((snapshot) => {
+  // Only the primary result owns this conversation until turnTail takes over.
+  const value = useChat((snapshot) => {
     const last = snapshot.timeline?.turnOrder?.at(-1);
-    if (last === undefined) return false;
-    let ours = false;
-    for (const key of snapshot.locations.getTurn(last)) {
-      const node = snapshot.nodes.get(key);
-      if (node?.kind === "turn-tail") return false;
-      if (node?.kind === "tool-call" && node.data?.root?.meta?.mid === meta.mid)
-        ours = true;
-    }
-    return ours;
+    if (last === undefined) return "";
+    const group = reports(snapshot, last, true).find(
+      (m) => m.id === meta.id && m.mid === meta.mid,
+    );
+    return group ? JSON.stringify(group) : "";
   });
-  return active ? <Card meta={meta} t={t} /> : null;
+  return value ? <Card meta={JSON.parse(value)} t={t} /> : null;
 }
 function Waiting({ t, preparing, callId }) {
   const [offline, setOffline] = useState(false);

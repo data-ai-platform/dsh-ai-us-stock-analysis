@@ -107,6 +107,15 @@
     "enlargeBoard": "放大",
     "restoreBoard": "返回对话",
     "updatingBoard": "预览内容可能更新，最终报告生成中…",
-    "lessRows": "精简显示"
+    "lessRows": "精简显示",
+    "boardTab": "交互报告",
+    "ranksTab": "排名概览",
+    "overviewTab": "指标概览",
+    "dailyTab": "每日趋势",
+    "matrixTab": "相关性",
+    "chartsTab": "图表",
+    "dateTab": "日期",
+    "closeTab": "收盘价",
+    "adjustedTab": "复权收盘价"
   }
 }

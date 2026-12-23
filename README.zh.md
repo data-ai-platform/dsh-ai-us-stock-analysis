@@ -1,6 +1,6 @@
 # AI US Stock Analysis
 
-[English](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/blob/main/README.md) · [Mac ZIP](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.6.2/dsh-ai-us-stock-analysis-0.6.2-mac.zip) · [DSH .tgz](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.6.2/dsh-ai-us-stock-analysis-0.6.2.tgz)
+[English](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/blob/main/README.md) · [Mac ZIP](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.6.6/dsh-ai-us-stock-analysis-0.6.6-mac.zip) · [DSH .tgz](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.6.6/dsh-ai-us-stock-analysis-0.6.6.tgz)
 
 五只股票中，哪只上涨了？哪只从高点回落最多？用同样的 60 个交易日比较表现，再切换到相关性热力图，查看它们的涨跌有多同步。
 
@@ -14,7 +14,7 @@
 
 需要 DeepSeek Harness 0.3 和云端账号。**分析问题会发送至云端，可能消耗账号额度。** 浏览器和 DSH 需要运行在同一台电脑上。
 
-1. **Mac 桌面版**先启动一次 DSH，退出后解压 [Mac 安装包](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.6.2/dsh-ai-us-stock-analysis-0.6.2-mac.zip)，在解压目录中运行 `bash install.command`。安装脚本会备份桌面配置。也可以下载 [插件包](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.6.2/dsh-ai-us-stock-analysis-0.6.2.tgz)，在 DSH 中通过本地路径安装。两种方式任选其一。
+1. **Mac 桌面版**先启动一次 DSH，退出后解压 [Mac 安装包](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.6.6/dsh-ai-us-stock-analysis-0.6.6-mac.zip)，在解压目录中运行 `bash install.command`。安装脚本会备份桌面配置。也可以下载 [插件包](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.6.6/dsh-ai-us-stock-analysis-0.6.6.tgz)，在 DSH 中通过本地路径安装。两种方式任选其一。
 2. 重启 DSH，打开「插件 → AI US Stock Analysis → 登录授权」，在浏览器中完成登录。
 3. 发送上面的示例。插件默认请求 `deepseek-v4.1-flash`，在当前回合逐步展示可用数据，不设分析总时限。停止本轮对话会停止本地查询，云端任务可能仍会继续。
 4. 有可比的百分比指标时，可在交互图表中切换指标，也可切回报告原图并点击放大。点击「查看完整报告」进入原会话，核对计算口径或继续追问。

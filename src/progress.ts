@@ -77,6 +77,7 @@ export function tracker(
   followUp: boolean,
 ) {
   const tables = new Map<string, any[]>();
+  let finalFiles: { name: string }[] | undefined;
   let draft: Awaited<ReturnType<typeof readDashboard>>;
   let current: Preview = {},
     last = -Infinity;
@@ -84,6 +85,7 @@ export function tracker(
   let inFlight: Promise<void> | undefined;
   async function refresh(api: DomeryApi, signal: AbortSignal, final: boolean) {
     const all = normalizeWorkspaceFiles(await api.workspaceFiles(id));
+    if (final) finalFiles = all.map(({ name }) => ({ name }));
     const files = all.filter(
       (f) =>
         /\.(csv|parquet)$/i.test(f.name) &&
@@ -138,6 +140,7 @@ export function tracker(
     }
   }
   return {
+    finalFiles: () => finalFiles,
     snapshot: () => ({ startedAt, preview: current, html: draft?.html }),
     async tick(
       getApi: (signal: AbortSignal) => Promise<DomeryApi>,

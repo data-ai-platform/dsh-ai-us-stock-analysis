@@ -107,6 +107,15 @@
     "enlargeBoard": "Enlarge",
     "restoreBoard": "Back to chat",
     "updatingBoard": "Preview · Final report in progress…",
-    "lessRows": "Fewer rows"
+    "lessRows": "Fewer rows",
+    "boardTab": "Interactive report",
+    "ranksTab": "Rankings",
+    "overviewTab": "Overview",
+    "dailyTab": "Daily trend",
+    "matrixTab": "Correlation",
+    "chartsTab": "Charts",
+    "dateTab": "Date",
+    "closeTab": "Close",
+    "adjustedTab": "Adjusted close"
   }
 }

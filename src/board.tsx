@@ -19,6 +19,41 @@ export function frameSource(html: string) {
     .replace(/<script\b[^>]*\bsrc\s*=[^>]*>[\s\S]*?<\/script\s*>/gi, "")
     .replace(/<link\b[^>]*>/gi, "")
     .replace(/<!doctype[^>]*>/i, "");
+  // The iframe uses the actual chat width. Balance four metrics without
+  // changing charts, data or the report's scripts.
+  const layout = `<style>
+  :is(.metrics-row,.metrics-grid,.kpi-grid,.kpis,.kpi-row,.stats-grid):has(> :nth-child(4):last-child) {
+    display:grid!important;
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  }
+  @media(max-width:959px){
+    :is(.metrics-row,.metrics-grid,.kpi-grid,.kpis,.kpi-row,.stats-grid):has(> :nth-child(4):last-child) {
+      grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;
+    }
+    .dashboard:has(.metrics-row) {padding:16px!important;gap:14px!important;min-width:0!important}
+    .dashboard .header:has(.header-title) {padding:4px 0 2px!important;align-items:stretch!important;flex-direction:column!important;gap:8px!important}
+    .dashboard .header .header-title {font-size:clamp(18px,3.3vw,23px)!important;line-height:1.3}
+    .dashboard .header .header-subtitle{margin-top:4px!important}
+    .dashboard .header .header-right:has(.info-row){align-items:flex-start!important;display:flex;flex-flow:row wrap!important;gap:5px 14px!important;padding-left:14px}
+    .dashboard .header .info-row{line-height:1.5;overflow-wrap:anywhere}
+    .dashboard .header .info-label{flex-shrink:0}
+    .metrics-row>.metric-card{min-height:0!important;min-width:0!important;padding:12px 14px!important;border-radius:12px!important}
+    .metrics-row .metric-value{font-size:clamp(20px,3.6vw,25px)!important;margin-top:5px!important}
+    .metrics-row .metric-foot{margin-top:3px!important;color:#64748b}
+    .metrics-row .metric-badge{flex-shrink:0}
+    .charts-row:has(>.chart-card){grid-template-columns:minmax(0,1fr)!important}
+  }
+  @media(max-width:499px){
+    :is(.metrics-row,.metrics-grid,.kpi-grid,.kpis,.kpi-row,.stats-grid):has(> :nth-child(4):last-child) {
+      grid-template-columns:minmax(0,1fr)!important;gap:9px!important;
+    }
+    .dashboard:has(.metrics-row){padding:10px!important}
+    .dashboard .chart-title-row{flex-wrap:wrap}
+  }
+  @media(max-width: 820px) {
+    :is(.panel,.chart-card,.table-card):has(>table) { min-width:0;max-width:100%;box-sizing:border-box;overflow-x:auto }
+  }
+  </style>`;
   const boot = `<script>
  (()=>{let failed=false;
  document.addEventListener('keydown',e=>{if(e.key==='Escape')parent.postMessage('dsh-report-exit','*')});
@@ -37,7 +72,8 @@ export function frameSource(html: string) {
     "<script>" +
     library.replace(/<\/script/gi, "<\\/script") +
     "</script>" +
-    local
+    local +
+    layout
   );
 }
 export function Dashboard({ html, t, busy, onFail }) {
@@ -75,17 +111,6 @@ export function Dashboard({ html, t, busy, onFail }) {
   }
   const [large, expand] = useState(false),
     [ready, mark] = useState(false);
-  const [zoom, scale] = useState(1);
-  useEffect(() => {
-    const node = box.current;
-    if (!node) return;
-    const observer = new ResizeObserver(([entry]) => {
-      const width = entry.contentRect.width;
-      scale(!large && width >= 500 && width < 860 ? 0.82 : 1);
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [large]);
   const src = useMemo(() => frameSource(html), [html]);
   useEffect(() => {
     mark(false);
@@ -303,19 +328,10 @@ export function Dashboard({ html, t, busy, onFail }) {
             style={{
               display: "block",
               width: "100%",
-              zoom,
               border: 0,
               background: "#fff",
               colorScheme: "light",
-              height: large
-                ? "100%"
-                : "clamp(" +
-                  360 / zoom +
-                  "px," +
-                  55 / zoom +
-                  "vh," +
-                  540 / zoom +
-                  "px)",
+              height: large ? "100%" : "clamp(400px, 60vh, 620px)",
               minHeight: 0,
             }}
             srcDoc={src}

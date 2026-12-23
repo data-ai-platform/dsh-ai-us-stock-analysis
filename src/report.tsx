@@ -1,3 +1,4 @@
+import { dailyGrid } from "./turn.ts";
 import { Dashboard } from "./board.tsx";
 import { Live, liveData } from "./live.tsx";
 import { useState, useEffect, useRef } from "react";
@@ -180,147 +181,160 @@ function Figure({ image, t }) {
     </div>
   ));
 }
-function Table({ grid, t, preview = false }) {
+function Table({ grid, t, preview = false, title = "" }) {
   const [head, ...rows] = grid;
-  const model = head.findIndex((h) => /model|模型/i.test(h));
-  const rank = head.findIndex((h) => /^(#|rank|排名|名次)$/i.test(h));
-  const fields = head.map((_, i) => i).filter((j) => j !== model && j !== rank);
+  const rank = /^(#|rank|名次|排名)$/i.test(head[0]);
+  const name = rank ? 1 : 0;
   return (
-    <div style={{ marginTop: preview ? 9 : 22 }}>
-      {!preview && (
-        <div style={{ ...row, marginBottom: 10 }}>
-          <strong>{t("details")}</strong>
-          <span style={hint}>
-            {rows.length} {t("rows")}
-          </span>
-        </div>
-      )}
+    <div style={{ marginTop: preview ? 9 : 12 }}>
       <div
         tabIndex={0}
         style={{
           overflow: "auto",
-          maxHeight: preview ? 320 : 400,
+          maxHeight: preview ? 260 : 378,
           border: rule,
-          borderRadius: 12,
+          borderRadius: 10,
         }}
       >
         <table
-          aria-label={t("details")}
+          aria-label={title || t("details")}
           style={{
             borderSpacing: 0,
             borderCollapse: "separate",
             fontSize: 12,
             width: "100%",
-            lineHeight: 1.5,
+            lineHeight: 1.45,
             fontVariantNumeric: "tabular-nums",
           }}
         >
-          {model >= 0 && fields.length ? (
-            <tbody>
-              {rows.map((r, i) => (
-                <tr key={i}>
-                  <td
-                    style={{
-                      padding: "12px 14px",
-                      borderBottom: i === rows.length - 1 ? 0 : rule,
-                      background: i % 2 ? "#8596ab09" : "transparent",
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "baseline",
-                        gap: 9,
-                        fontSize: 13,
-                        fontWeight: 600,
-                      }}
-                    >
-                      {rank >= 0 && (
-                        <span
-                          style={{
-                            color: accent,
-                            minWidth: 18,
-                            fontWeight: 700,
-                          }}
-                        >
-                          {r[rank]}
-                        </span>
-                      )}
-                      <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                        {r[model]}
-                      </span>
-                    </div>
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns:
-                          "repeat(auto-fit,minmax(78px,1fr))",
-                        gap: 8,
-                        marginTop: 7,
-                      }}
-                    >
-                      {fields.map((j) => (
-                        <div key={j}>
-                          <div style={{ ...hint, fontSize: 11 }}>{head[j]}</div>
-                          <div style={{ fontWeight: 550, fontSize: 13 }}>
-                            {r[j] || "—"}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </td>
+          {grid.map((r, i) => {
+            const Group = i ? "tbody" : "thead";
+            return (
+              <Group key={i}>
+                <tr>
+                  {head.map((h, j) => {
+                    const Cell = i && j !== name ? "td" : "th";
+                    const fixed = j === name;
+                    const value = r[j] === 0 ? "0" : r[j] || "—";
+                    const model =
+                      i && fixed && /model|模型/i.test(h)
+                        ? String(value).match(/^([^/]+)\/([^ ]+)(?:\s+(.+))?$/)
+                        : null;
+                    return (
+                      <Cell
+                        key={j}
+                        scope={!i ? "col" : fixed ? "row" : undefined}
+                        style={{
+                          position: !i || fixed ? "sticky" : "static",
+                          top: i ? undefined : 0,
+                          left: fixed ? 0 : undefined,
+                          zIndex: !i ? (fixed ? 3 : 2) : fixed ? 1 : 0,
+                          background: !i
+                            ? "light-dark(#eff5f5,#23303a)"
+                            : fixed
+                              ? "light-dark(#fafcfc,#202731)"
+                              : i % 2
+                                ? "transparent"
+                                : "#879ca109",
+                          padding: "8px 10px",
+                          textAlign: j <= name ? "left" : "right",
+                          fontWeight: !i || fixed ? 600 : 400,
+                          borderBottom: i === rows.length ? 0 : rule,
+                          whiteSpace: fixed || !i ? "normal" : "nowrap",
+                          overflowWrap: "anywhere",
+                          minWidth: model
+                            ? "clamp(112px,25vw,205px)"
+                            : !i
+                              ? 52
+                              : undefined,
+                          maxWidth: fixed ? "clamp(125px,30vw,248px)" : 175,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
+                        title={String(value)}
+                      >
+                        {model ? (
+                          <>
+                            {model[2]}
+                            <span
+                              style={{
+                                display: "block",
+                                fontSize: 11,
+                                opacity: 0.68,
+                                fontWeight: 400,
+                              }}
+                            >
+                              {[model[1], model[3]].filter(Boolean).join(" · ")}
+                            </span>
+                          </>
+                        ) : (
+                          value
+                        )}
+                      </Cell>
+                    );
+                  })}
                 </tr>
-              ))}
-            </tbody>
-          ) : (
-            [head, ...rows].map((r, i) => {
-              const Group = i ? "tbody" : "thead";
-              return (
-                <Group key={i}>
-                  <tr>
-                    {head.map((_, j) => {
-                      const Cell = i && j ? "td" : "th";
-                      return (
-                        <Cell
-                          key={j}
-                          scope={!i ? "col" : !j ? "row" : undefined}
-                          style={{
-                            position: !i || !j ? "sticky" : "static",
-                            top: i ? undefined : 0,
-                            left: j ? undefined : 0,
-                            zIndex: i ? 1 : j ? 2 : 3,
-                            background: !i
-                              ? "light-dark(#edf3f6,#26313e)"
-                              : !j
-                                ? "light-dark(#f8fafc,#202731)"
-                                : "transparent",
-                            padding: "10px clamp(5px,1vw,12px)",
-                            textAlign: j ? "right" : "left",
-                            fontWeight: !i || !j ? 600 : 400,
-                            borderBottom: i === rows.length ? 0 : rule,
-                            maxWidth: j ? 210 : 150,
-                            minWidth: j ? 60 : 52,
-                            whiteSpace:
-                              (!i && !j && String(r[j]).length <= 10) ||
-                              (i && j && String(r[j]).length <= 22)
-                                ? "nowrap"
-                                : "normal",
-                            overflowWrap: "anywhere",
-                          }}
-                        >
-                          {r[j] || "—"}
-                        </Cell>
-                      );
-                    })}
-                  </tr>
-                </Group>
-              );
-            })
-          )}
+              </Group>
+            );
+          })}
         </table>
       </div>
     </div>
   );
+}
+
+function datasets(parts, t, crypto) {
+  const result = [];
+  const seen = new Set();
+  const add = (kind, grid, note = "") => {
+    if (!grid?.length || grid.length < 2) return;
+    const signature = JSON.stringify(grid);
+    if (seen.has(signature)) return;
+    seen.add(signature);
+    const count = result.filter((x) => x.kind === kind).length;
+    result.push({
+      kind,
+      key: kind + count,
+      label: t(kind) + (count ? " · " + (count + 1) : ""),
+      grid,
+      note,
+    });
+  };
+  for (const { summary, preview } of parts) {
+    const live = liveData(preview || {}, t);
+    const grid = [summary?.details, summary?.grid, live.rows].find(
+      (g) =>
+        g?.length > 1 &&
+        !/^(audit|validation|checklist|审计|校验)/i.test(g[0][0]),
+    );
+    if (grid) {
+      const head = grid[0];
+      const timeline =
+        head.filter((v) => /^(?:\d{4}-)?\d{2}-\d{2}$/.test(v)).length >= 2 ||
+        /^(date|日期|交易日)$/i.test(head[0]);
+      const rank = head.some((h) => /model|模型|排名|rank/i.test(h));
+      add(
+        timeline ? "dailyTab" : rank ? "ranksTab" : "overviewTab",
+        grid === preview?.grid ? live.rows : grid,
+      );
+    }
+    add("matrixTab", live.corr);
+  }
+  if (!result.some((x) => x.kind === "dailyTab")) {
+    for (const { preview } of parts) {
+      const rows = dailyGrid(preview);
+      if (!rows.length) continue;
+      rows[0][0] = t("dateTab");
+      add(
+        "dailyTab",
+        rows,
+        preview.market
+          ? t(crypto ? "closeTab" : "adjustedTab")
+          : t(preview.unit === "requests" ? "requests" : "tokenCount"),
+      );
+    }
+  }
+  return result;
 }
 function label(image, t) {
   const title = image.plots?.[0]?.title.text || image.alt || "";
@@ -336,6 +350,9 @@ function label(image, t) {
 }
 export function Report({
   summary,
+  terminal,
+  supplements = [],
+  crypto,
   preview,
   html,
   t,
@@ -346,20 +363,23 @@ export function Report({
 }: any) {
   const [selected, select] = useState(0);
   const [bad, fail] = useState("");
+  const [choice, pick] = useState("");
   const board = html && html !== bad;
   if (busy && !board)
     return <Live {...{ t, preview, connecting, offline, Table }} />;
-  const charts = summary?.charts || [];
+  const parts = [{ summary, preview }, ...supplements];
+  const charts = parts.flatMap((p) => p.summary?.charts || []);
   const index = charts[selected] ? selected : 0,
     image = charts[index];
   const labels = charts.map((c) => label(c, t));
-  const grid = summary?.details?.length
-    ? summary.details
-    : preview?.ranking?.length && preview.grid?.length
-      ? liveData(preview, t).rows
-      : summary?.grid?.length
-        ? summary.grid
-        : preview?.grid || [];
+  const tables = busy ? [] : datasets(parts, t, crypto);
+  const tabs = [
+    ...(board ? [{ key: "board", label: t("boardTab") }] : []),
+    ...(image ? [{ key: "charts", label: t("chartsTab") }] : []),
+    ...tables,
+  ];
+  const active = tabs.find((x) => x.key === choice) ?? tabs[0];
+  const table = tables.find((x) => x.key === active?.key);
   const title = image?.plots?.[0]?.title.text || image?.alt;
 
   return (
@@ -372,72 +392,132 @@ export function Report({
         overflowWrap: "anywhere",
       }}
     >
-      {board ? (
-        <Dashboard html={html} t={t} busy={busy} onFail={() => fail(html)} />
-      ) : (
-        image && (
-          <div
-            style={{
-              border: rule,
-              borderRadius: 16,
-              padding: "15px 16px 6px",
-              background:
-                "linear-gradient(155deg,#1599850d,transparent 42%),light-dark(#fff,#191e27)",
-            }}
-          >
-            {charts.length > 1 && (
-              <div style={{ ...row, gap: 4, marginBottom: 14 }}>
-                {charts.map((c, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    data-mode={i}
-                    aria-pressed={i === index}
-                    title={c.plots?.[0]?.title.text || c.alt}
-                    style={{
-                      ...action,
-                      fontSize: 12,
-                      fontWeight: 600,
-                      borderRadius: 8,
-                      padding: "6px 10px",
-                      maxWidth: "100%",
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      color: i === index ? "white" : "inherit",
-                      background: i === index ? "#117769" : "#8698ad15",
-                    }}
-                    onClick={() => select(i)}
-                  >
-                    {labels[i]}
-                    {labels.filter((v) => v === labels[i]).length > 1
-                      ? " · " + (i + 1)
-                      : ""}
-                  </button>
-                ))}
-              </div>
-            )}
-            {title && (
-              <div
-                style={{
-                  fontSize: 16,
-                  fontWeight: 620,
-                  lineHeight: 1.4,
-                  letterSpacing: "-.02em",
-                  marginBottom: 8,
-                }}
-              >
-                {title}
-              </div>
-            )}
-            <Figure key={index + ":" + image.src} image={image} t={t} />
+      {terminal && preview?.grid?.length > 1 && (
+        <div style={{ marginBottom: 12, lineHeight: 1.6 }}>
+          {preview.ranking?.length ? (
+            <strong>
+              {preview.grid[1][1]} · {t("place")} {preview.grid[1][0]}
+            </strong>
+          ) : (
+            <>
+              <strong>{liveData(preview, t).rows[0]?.[1]}</strong>{" "}
+              {liveData(preview, t)
+                .rows.slice(1, 5)
+                .map((r) => r[0] + " " + r[1])
+                .join(" · ")}
+            </>
+          )}
+        </div>
+      )}
+      {tabs.length > 1 && (
+        <div
+          role="group"
+          aria-label={t("details")}
+          style={{ ...row, gap: 4, borderBottom: rule, marginBottom: 12 }}
+        >
+          {tabs.map((x) => (
+            <button
+              type="button"
+              key={x.key}
+              aria-pressed={active === x}
+              data-view={x.key}
+              onClick={() => pick(x.key)}
+              style={{
+                ...action,
+                padding: "8px 10px",
+                color: active === x ? accent : "inherit",
+                fontWeight: active === x ? 650 : 450,
+                opacity: active === x ? 1 : 0.76,
+                borderBottom:
+                  active === x
+                    ? "2px solid currentColor"
+                    : "2px solid transparent",
+              }}
+            >
+              {x.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {board && (
+        <div hidden={active?.key !== "board"}>
+          <Dashboard html={html} t={t} busy={busy} onFail={() => fail(html)} />
+        </div>
+      )}
+      {active?.key === "charts" && image && (
+        <div
+          style={{
+            border: rule,
+            borderRadius: 16,
+            padding: "15px 16px 6px",
+            background:
+              "linear-gradient(155deg,#1599850d,transparent 42%),light-dark(#fff,#191e27)",
+          }}
+        >
+          {charts.length > 1 && (
+            <div style={{ ...row, gap: 4, marginBottom: 14 }}>
+              {charts.map((c, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  data-mode={i}
+                  aria-pressed={i === index}
+                  title={c.plots?.[0]?.title.text || c.alt}
+                  style={{
+                    ...action,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    borderRadius: 8,
+                    padding: "6px 10px",
+                    maxWidth: "100%",
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    color: i === index ? "white" : "inherit",
+                    background: i === index ? "#117769" : "#8698ad15",
+                  }}
+                  onClick={() => select(i)}
+                >
+                  {labels[i]}
+                  {labels.filter((v) => v === labels[i]).length > 1
+                    ? " · " + (i + 1)
+                    : ""}
+                </button>
+              ))}
+            </div>
+          )}
+          {title && (
+            <div
+              style={{
+                fontSize: 16,
+                fontWeight: 620,
+                lineHeight: 1.4,
+                letterSpacing: "-.02em",
+                marginBottom: 8,
+              }}
+            >
+              {title}
+            </div>
+          )}
+          <Figure key={index + ":" + image.src} image={image} t={t} />
+        </div>
+      )}
+      {table && (
+        <div key={table.key}>
+          <div style={{ ...row, ...hint, justifyContent: "space-between" }}>
+            <span>
+              {[tabs.length === 1 ? table.label : "", table.note]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+            <span>
+              {table.grid.length - 1} {t("rows")}
+            </span>
           </div>
-        )
+          <Table grid={table.grid} t={t} title={table.label} />
+        </div>
       )}
-      {!board && grid.length > 1 && <Table grid={grid} t={t} />}
-      {!board && !image && !grid.length && summary?.lead && (
-        <div>{summary.lead}</div>
-      )}
+      {!active && summary?.lead && <div>{summary.lead}</div>}
       {busy ? (
         <div role="status" style={{ ...hint, marginTop: 9 }}>
           {t(offline ? "reconnecting" : "updatingBoard")}

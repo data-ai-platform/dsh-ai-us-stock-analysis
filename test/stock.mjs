@@ -134,7 +134,15 @@ test("render GFM tables, allow Domery charts and suppress unsafe content", async
       t: (k) => k,
     }),
   );
-  assert.match(html, /<table/);
+  assert.match(html, /data-view="overviewTab0"/);
+  const table = renderToStaticMarkup(
+    createElement(out.exports.Report, {
+      summary: { ...summarize(text), charts: [] },
+      t: (k) => k,
+    }),
+  );
+  assert.match(table, /<table/);
+  assert.match(table, /Close/);
   assert.match(html, /<img/);
   assert.match(html, /conversation=example/);
   assert.doesNotMatch(html, /evil.invalid|<script/);
