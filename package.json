@@ -1,6 +1,6 @@
 {
   "name": "dsh-ai-us-stock-analysis",
-  "version": "0.2.3",
+  "version": "0.6.2",
   "description": "Compare US stock returns, volatility and drawdowns with adjusted daily prices in DeepSeek Harness.",
   "type": "module",
   "main": "lib/index.js",
@@ -21,6 +21,7 @@
     "locale",
     "docs",
     "README.md",
+    "THIRD-PARTY-NOTICES.txt",
     "README.zh.md"
   ],
   "dsh": {
@@ -54,7 +55,9 @@
     "prepublishOnly": "npm test && npm run check:package"
   },
   "devDependencies": {
+    "echarts": "6.1.0",
     "esbuild": "0.25.12",
+    "hyparquet": "1.35.3",
     "prettier": "3.6.2",
     "react": "18.3.1",
     "react-dom": "18.3.1",

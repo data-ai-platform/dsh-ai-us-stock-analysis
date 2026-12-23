@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { handlers } from "../src/service.ts";
-test("fixed US repo, no model or skill, continuation only when specified", async () => {
+test("fixed US repo, default Flash model without skill, continuation only when specified", async () => {
   const q = requestStock("比较 NVDA 和 AAPL");
   assert.deepEqual(q.repo_info, [
     {
@@ -16,7 +16,14 @@ test("fixed US repo, no model or skill, continuation only when specified", async
       values: ["market-384b5ed5-f335-c9ce-379f-f2eb4669a191"],
     },
   ]);
-  assert.deepEqual(Object.keys(q).sort(), ["content", "repo_info"]);
+  assert.deepEqual(Object.keys(q).sort(), [
+    "content",
+    "model_id",
+    "repo_info",
+    "thinking_enabled",
+  ]);
+  assert.equal(q.model_id, "20210");
+  assert.equal(q.thinking_enabled, false);
   assert.ok(q.content.startsWith("比较 NVDA 和 AAPL"));
   assert.throws(() => requestStock(" "));
   assert.throws(() => requestStock("x", "../bad"));

@@ -148,11 +148,13 @@ function Card({ meta, t }) {
   const [round, refresh] = useState(0);
   useEffect(() => {
     if (!id || !mid) return;
+    // The snapshot is complete unless we need fresh links for original images.
+    if (meta.state === "ready" && meta.compact && meta.hasImages === false)
+      return;
     let stop = false,
       timer,
       errors = 0,
       missing = 0;
-    const since = Date.now();
     async function poll() {
       try {
         const res = await call("status", { id, mid });
@@ -167,8 +169,8 @@ function Card({ meta, t }) {
         }
         update(data.state ? data : { state: "error" });
         if (data.state === "pending") {
-          if (Date.now() - since < 1200000) timer = setTimeout(poll, 12000);
-          else update({ state: "paused" });
+          missing = 0;
+          timer = setTimeout(poll, 12000);
         }
       } catch {
         if (stop) return;
@@ -185,7 +187,31 @@ function Card({ meta, t }) {
     };
   }, [id, mid, round]);
   const { state } = job;
-  if (state === "login")
+  const [html, setHtml] = useState("");
+  const ready = state === "ready" || meta.state === "ready";
+  useEffect(() => {
+    if (!id || !mid || !ready || meta.hasDashboard === false) return;
+    let stop = false;
+    call("dashboard", { id, mid })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((v) => {
+        if (!stop && typeof v?.html === "string") setHtml(v.html);
+      })
+      .catch(() => {});
+    return () => {
+      stop = true;
+    };
+  }, [id, mid, ready, meta.hasDashboard]);
+  if (
+    state === "login" &&
+    !(
+      meta.state === "ready" &&
+      meta.compact &&
+      (meta.preview?.market ||
+        meta.preview?.matrix ||
+        meta.compact.grid?.length)
+    )
+  )
     return (
       <Account
         t={t}
@@ -196,14 +222,20 @@ function Card({ meta, t }) {
         }}
       />
     );
-  if (state === "ready" && job.summary)
+  if (
+    (state === "ready" && job.summary) ||
+    (meta.state === "ready" && meta.compact)
+  )
     return (
       <Report
-        summary={job.summary}
+        question={meta.title}
+        html={html}
+        summary={job.summary || meta.compact}
+        preview={meta.preview}
+        steps={meta.steps}
         t={t}
         crypto={false}
         href={link(id)}
-        icon={<MarketIcon />}
       />
     );
   const busy = ["checking", "pending", "reconnecting"].includes(state);
@@ -236,14 +268,7 @@ function Card({ meta, t }) {
             {meta.title}
           </div>
         )}
-        {busy && (
-          <div style={{ margin: "14px 0" }}>
-            <progress
-              style={{ width: "100%", height: 5, accentColor: "#159779" }}
-            />
-            <p style={subtle}>{t("auto")}</p>
-          </div>
-        )}
+        {busy && <p style={subtle}>{t("auto")}</p>}
         {!id && state === "error" && <p>{t("checkSubmission")}</p>}
       </div>
       <div style={row}>
@@ -278,20 +303,93 @@ function Tail({ turn, useChat, t }) {
     for (const key of snapshot.locations.getTurn(turn.turn)) {
       const node = snapshot.nodes.get(key);
       const m = node?.kind === "tool-call" ? node.data?.root?.meta : null;
-      if (m?.kind === "us-stock-analysis" || m?.kind === "domery-us-stock")
-        items.set(m.mid || key, m);
+      if (m?.kind === "us-stock-analysis" || m?.kind === "domery-us-stock") {
+        const id = m.mid ? JSON.stringify([m.id, m.mid]) : key;
+        if (!items.get(id)?.compact || m.compact) items.set(id, m);
+      }
     }
     return JSON.stringify([...items.values()]);
   });
   return (
     <>
       {JSON.parse(serialized).map((meta, i) => (
-        <Card key={meta.mid || i} t={t} meta={meta} />
+        <Card key={(meta.mid || i) + ":" + meta.state} t={t} meta={meta} />
       ))}
     </>
   );
 }
+function ResultBridge({ meta, t, useChat }) {
+  // DSH publishes turnTail only at turn/end. Keep the report visible during the assistant reply.
+  const active = useChat((snapshot) => {
+    const last = snapshot.timeline?.turnOrder?.at(-1);
+    if (last === undefined) return false;
+    let ours = false;
+    for (const key of snapshot.locations.getTurn(last)) {
+      const node = snapshot.nodes.get(key);
+      if (node?.kind === "turn-tail") return false;
+      if (node?.kind === "tool-call" && node.data?.root?.meta?.mid === meta.mid)
+        ours = true;
+    }
+    return ours;
+  });
+  return active ? <Card meta={meta} t={t} /> : null;
+}
+function Waiting({ t, preparing, callId }) {
+  const [offline, setOffline] = useState(false);
+  const [snapshot, setSnapshot] = useState<any>({});
+  useEffect(() => {
+    if (preparing || !callId) return;
+    let stop = false,
+      timer;
+    async function poll() {
+      try {
+        const r = await call("progress", { callId: String(callId) });
+        if (!r.ok) throw Error();
+        const s = await r.json();
+        if (!stop) setOffline(false);
+        if (!stop && s.startedAt)
+          setSnapshot((previous) => ({
+            ...s,
+            preview:
+              JSON.stringify(previous.preview) === JSON.stringify(s.preview)
+                ? previous.preview
+                : s.preview,
+          }));
+      } catch {
+        if (!stop) setOffline(true);
+      }
+      if (!stop) timer = setTimeout(poll, 3500);
+    }
+    poll();
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
+  }, [preparing, callId]);
+  return (
+    <Report
+      busy
+      t={t}
+      connecting={preparing}
+      question={snapshot.title}
+      preview={snapshot.preview}
+      offline={offline}
+      html={snapshot.html}
+    />
+  );
+}
 export function apply(ctx) {
+  // DSH restores tab records even after their provider was removed.
+  let sidebar;
+  ctx.inject?.(["sidebarRight"], (scoped) =>
+    scoped.effect(() => {
+      sidebar = scoped.sidebarRight;
+      return () => {
+        sidebar = undefined;
+      };
+    }, name + ".retire-tab"),
+  );
+
   ctx.effect(
     () => ctx.locale.register(name, { en: en.messages, zh: zh.messages }),
     name + ".locale",
@@ -309,7 +407,13 @@ export function apply(ctx) {
           Object.hasOwn(messages, key)
             ? messages[key]
             : (en.messages[key] ?? en.messages.error);
+        useEffect(() => {
+          if (slot !== "conversation.chat.turnTail") return;
+          const active = sidebar?.active?.();
+          if (active?.kind === name) sidebar.close(active.id);
+        }, [props.turn?.turn]);
         const Component = component;
+
         return <Component {...props} t={t} />;
       }),
     );
@@ -318,18 +422,29 @@ export function apply(ctx) {
   ));
   register("conversation.chat.turnTail", { id: name + "/stocks" }, Tail);
   for (const key of ["us_stock_analyze", "us_stock_status"]) {
-    register("tool.call.toolview", { key }, ({ block, t }) => (
-      <div style={{ ...row, padding: "8px 0" }}>
-        <MarketIcon />
-        <strong style={{ marginRight: "auto" }}>{t("product")}</strong>
-        <span style={subtle}>
-          {t(
-            block.meta?.state === "pending"
-              ? "submittedTool"
-              : block.meta?.state || (block.isError ? "error" : "checking"),
-          )}
-        </span>
-      </div>
-    ));
+    register(
+      "tool.call.toolview",
+      { key },
+      ({ block, t, phase, callId, useChat }) =>
+        phase === "preparing" || phase === "start" ? (
+          <Waiting
+            key={callId ?? block.callId}
+            callId={callId ?? block.callId}
+            t={t}
+            preparing={phase === "preparing"}
+          />
+        ) : (
+          <>
+            {block.meta?.compact && useChat && (
+              <ResultBridge meta={block.meta} t={t} useChat={useChat} />
+            )}
+            {block.isError && !block.meta && (
+              <span role="status" style={subtle}>
+                {t("toolError")}
+              </span>
+            )}
+          </>
+        ),
+    );
   }
 }

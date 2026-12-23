@@ -14,9 +14,11 @@ export function requestStock(
   if (!question?.trim() || (id !== undefined && !valid(id)))
     throw Error("Invalid request");
   const guidance =
-    "Use only the selected US equity dataset. Reply in the language requested or the language of the question. Lead with the finding. State the actual date range, latest available date, currency, adjustment basis and missing data. Never present daily data as live. Only report calculated metrics. Use Markdown tables for comparisons and embed a PNG chart when useful. If data is unavailable, say so.";
+    "Use only the selected US equity dataset. Reply in the language requested or the language of the question. Lead with the finding. State the actual date range, latest available date, currency, adjustment basis and missing data. Never present daily data as live. Only report calculated metrics. Use Markdown tables for comparisons and embed a report chart with ECharts options when useful. If data is unavailable, say so.";
   return {
     content: question.trim() + "\n\n" + guidance,
+    model_id: "20210", // DeepSeek V4.1 Flash
+    thinking_enabled: false,
     repo_info: [{ type: "table_repo", values: [repo] }],
     ...(id ? { conversation_id: id } : {}),
   };

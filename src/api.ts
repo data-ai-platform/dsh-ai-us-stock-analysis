@@ -38,6 +38,8 @@ export class DomeryApiError extends Error {
 }
 
 export interface NewConversationParams {
+  model_id: string;
+  thinking_enabled: boolean;
   content: string;
   conversation_id?: string;
   repo_info?: { type: "table_repo"; values: string[] }[];

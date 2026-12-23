@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 const common = {
   bundle: true,
@@ -16,7 +17,13 @@ await build({
   ...common,
   entryPoints: ["src/client.tsx"],
   platform: "browser",
-  define: { "process.env.NODE_ENV": JSON.stringify("production") },
+  minify: true,
+  define: {
+    __LOCAL_ECHARTS__: JSON.stringify(
+      readFileSync("node_modules/echarts/dist/echarts.min.js", "utf8"),
+    ),
+    "process.env.NODE_ENV": JSON.stringify("production"),
+  },
   format: "cjs",
   jsx: "automatic",
   loader: { ".png": "dataurl" },

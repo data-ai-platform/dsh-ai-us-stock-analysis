@@ -1,3 +1,5 @@
+import { fetchDashboard } from "./dashboard.ts";
+import { loadChart } from "./source.ts";
 import { language } from "./language.ts";
 import { summarize } from "./summary.ts";
 import { readFile } from "node:fs/promises";
@@ -32,7 +34,11 @@ export async function status(id: string, mid: string, signal?: AbortSignal) {
   const result = await inspect(await client(signal), id, mid);
   if (result.state !== "ready" || !result.content) return result;
   try {
-    return { state: "ready", summary: summarize(result.content) };
+    const summary = summarize(result.content);
+    const charts = await Promise.all(
+      summary.charts.map((c) => loadChart(c, signal)),
+    );
+    return { state: "ready", summary: { ...summary, charts } };
   } catch {
     return {
       state: "ready",
@@ -46,7 +52,10 @@ function json(value: unknown, code = 200) {
     headers: { "cache-control": "no-store" },
   });
 }
-export function handlers(auth: ReturnType<typeof account>) {
+export function handlers(
+  auth: ReturnType<typeof account>,
+  active = new Map<string, () => unknown>(),
+) {
   return async (request: Request) => {
     if (
       request.method !== "POST" ||
@@ -54,10 +63,21 @@ export function handlers(auth: ReturnType<typeof account>) {
     )
       return json({}, 415);
     try {
-      const { action, id, mid, locale } = await request.json();
+      const { action, id, mid, locale, callId } = await request.json();
+      if (action === "progress" && typeof callId === "string")
+        return json(active.get(callId)?.() ?? {});
       if (action === "login") return json(await auth.login(language(locale)));
       if (action === "account") return json(await auth.status());
       if (!valid(id) || !valid(mid)) return json({}, 400);
+      if (action === "dashboard") {
+        const signal = AbortSignal.any([
+          request.signal,
+          AbortSignal.timeout(14000),
+        ]);
+        return json(
+          await fetchDashboard(await client(signal), id, mid, signal),
+        );
+      }
       if (action === "status")
         return json(await status(id, mid, request.signal));
       return json({}, 400);

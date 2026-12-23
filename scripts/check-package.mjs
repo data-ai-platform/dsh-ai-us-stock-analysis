@@ -50,6 +50,7 @@ const [pack] = JSON.parse(
 const expected = [
   "package.json",
   "README.md",
+  "THIRD-PARTY-NOTICES.txt",
   "README.zh.md",
   "lib/index.js",
   "lib/client.js",
