@@ -1,6 +1,6 @@
 # AI US Stock Analysis
 
-[简体中文](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/blob/main/README.zh.md) · [Mac ZIP](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.6.8/dsh-ai-us-stock-analysis-0.6.8-mac.zip) · [DSH .tgz](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.6.8/dsh-ai-us-stock-analysis-0.6.8.tgz)
+[简体中文](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/blob/main/README.zh.md) · [Mac ZIP](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.6.9/dsh-ai-us-stock-analysis-0.6.9-mac.zip) · [DSH .tgz](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.6.9/dsh-ai-us-stock-analysis-0.6.9.tgz)
 
 Which of five stocks gained ground, and which fell furthest from its peak? Compare them over the same 60 trading days, then switch from cumulative returns to a correlation heatmap.
 
@@ -12,9 +12,9 @@ Which of five stocks gained ground, and which fell furthest from its peak? Compa
 
 ## Get started
 
-Use DeepSeek Harness 0.3 and a cloud account. **Your question goes to the cloud service and may use account credits.** Run DSH and your browser on the same computer.
+A cloud account is required. **Your question goes to the cloud service and may use account credits.** Run DSH and your browser on the same computer.
 
-1. **Mac desktop:** Start DSH once, then quit. Extract the [Mac installer](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.6.8/dsh-ai-us-stock-analysis-0.6.8-mac.zip) and run `bash install.command` in the extracted folder. The installer backs up your desktop profile. Alternatively, download the [plugin package](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.6.8/dsh-ai-us-stock-analysis-0.6.8.tgz) and install it by local path in DSH.
+1. **Mac desktop:** Start DSH once, then quit. Extract the [Mac installer](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.6.9/dsh-ai-us-stock-analysis-0.6.9-mac.zip) and run `bash install.command` in the extracted folder. The installer backs up your desktop profile. Alternatively, download the [plugin package](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.6.9/dsh-ai-us-stock-analysis-0.6.9.tgz) and install it by local path in DSH.
 2. Restart DSH. Open **Plugins → AI US Stock Analysis → Sign in** and authorize in your browser.
 3. Send the prompt above. The tool requests `deepseek-v4.1-flash` and shows available preliminary data while the report is being prepared. There is no plugin time limit on the analysis. Stopping the turn stops local polling. The cloud job may continue.
 4. Switch charts or select a chart to enlarge it. Choose **View full report** to inspect the methodology and ask follow-up questions in the original session.
@@ -54,7 +54,7 @@ npm run check:package
 With the DSH CLI installed, add your local build to the web profile.
 
 ```sh
-dsh plugin --profile web add "file:$PWD/dist/dsh-ai-us-stock-analysis-0.6.8.tgz"
+dsh plugin --profile web add "file:$PWD/dist/dsh-ai-us-stock-analysis-0.6.9.tgz"
 ```
 
 For the desktop archive, run `npm run pack:mac`. The installer and package appear in `dist/`.
@@ -64,3 +64,5 @@ OAuth and host integration adapted from [AI Visual Data Report](https://github.c
 Available data and interactive HTML reports appear in chat. Enlarge the preview to explore it. The final view uses the report for this message, with charts or a table as fallback. Open the full report to continue in the original conversation.
 
 After signing in from chat, click **Continue analysis** on the original card. Pending requests stay in memory for 30 minutes. Resend the question after expiry or restart if it was never submitted. Submitted task IDs are saved locally so a refresh only checks the existing task.
+
+Host compatibility: DSH `0.2.2-rc.5` or the existing `^0.3.0-rc.2` range. Analysis cards and reports follow the question language (Chinese or English); explicitly requesting the other language takes precedence. Settings follow the UI language.

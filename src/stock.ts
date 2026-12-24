@@ -1,3 +1,4 @@
+import { replyLanguage, type ReplyLanguage } from "./language.ts";
 import type { DomeryApi, NewConversationParams } from "./api.ts";
 import {
   conversationIdFrom,
@@ -10,21 +11,33 @@ export const valid = (v: unknown): v is string =>
 export function requestStock(
   question: string,
   id?: string,
+  lang: ReplyLanguage = replyLanguage(question),
 ): NewConversationParams {
   if (!question?.trim() || (id !== undefined && !valid(id)))
     throw Error("Invalid request");
   const guidance =
     "Use only the selected US equity dataset. Reply in the language requested or the language of the question. Lead with the finding. State the actual date range, latest available date, currency, adjustment basis and missing data. Never present daily data as live. Only report calculated metrics. Use Markdown tables for comparisons and embed a report chart with ECharts options when useful. If data is unavailable, say so.";
   return {
-    content: question.trim() + "\n\n" + guidance,
+    content:
+      question.trim() +
+      "\n\n" +
+      guidance +
+      (lang === "zh"
+        ? " 遵循用户要求；默认用简体中文。"
+        : " Use English unless explicitly requested otherwise."),
     model_id: "20210", // DeepSeek V4.1 Flash
     thinking_enabled: false,
     repo_info: [{ type: "table_repo", values: [repo] }],
     ...(id ? { conversation_id: id } : {}),
   };
 }
-export async function start(api: DomeryApi, q: string, previous?: string) {
-  const r = await api.newConversation(requestStock(q, previous));
+export async function start(
+  api: DomeryApi,
+  q: string,
+  previous?: string,
+  lang?: ReplyLanguage,
+) {
+  const r = await api.newConversation(requestStock(q, previous, lang));
   const id = conversationIdFrom(r) || previous,
     mid = messageIdFrom(r);
   if (!valid(id) || !valid(mid)) throw Error("Unconfirmed submission");

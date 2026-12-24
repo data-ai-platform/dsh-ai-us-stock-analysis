@@ -1,7 +1,7 @@
 {
   "name": "dsh-ai-us-stock-analysis",
-  "version": "0.6.8",
-  "description": "Compare US stock returns, volatility and drawdowns with adjusted daily prices in DeepSeek Harness.",
+  "version": "0.6.9",
+  "description": "Compare US stocks such as Alphabet (GOOGL), Nvidia (NVDA) and Apple (AAPL) using adjusted daily prices. Explore returns, volatility, maximum drawdown and a correlation heatmap in an interactive report. Requires a cloud account.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -31,7 +31,6 @@
     "client": {
       "inject": [
         "@deepseek-ai/dsh-client-locale",
-        "@deepseek-ai/dsh-client-runtime",
         "@deepseek-ai/dsh-client-ui-plugin-manager",
         "@deepseek-ai/dsh-client-ui-tool"
       ],
@@ -66,7 +65,7 @@
     "unified": "11.0.5"
   },
   "engines": {
-    "dsh": "^0.3.0-rc.2"
+    "dsh": "0.2.2-rc.5 || ^0.3.0-rc.2"
   },
   "keywords": [
     "dsh",
