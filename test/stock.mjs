@@ -147,3 +147,19 @@ test("render GFM tables, allow Domery charts and suppress unsafe content", async
   assert.match(html, /conversation=example/);
   assert.doesNotMatch(html, /evil.invalid|<script/);
 });
+
+for (const [question, expected] of [
+  ["分析最近的走势", /直接在报告中画图展示/],
+  ["Compare recent trends", /display it directly in the report/],
+]) {
+  test("request charts visible in the report: " + question, () => {
+    for (const id of [undefined, "previous"]) {
+      const { content } = requestStock(question, id);
+      assert.match(content, expected);
+      assert.doesNotMatch(
+        content,
+        /echarts|chart.?options|配置文件|chart.?json/i,
+      );
+    }
+  });
+}

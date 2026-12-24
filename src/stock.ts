@@ -1,4 +1,8 @@
-import { replyLanguage, type ReplyLanguage } from "./language.ts";
+import {
+  chartInstruction,
+  replyLanguage,
+  type ReplyLanguage,
+} from "./language.ts";
 import type { DomeryApi, NewConversationParams } from "./api.ts";
 import {
   conversationIdFrom,
@@ -16,12 +20,13 @@ export function requestStock(
   if (!question?.trim() || (id !== undefined && !valid(id)))
     throw Error("Invalid request");
   const guidance =
-    "Use only the selected US equity dataset. Reply in the language requested or the language of the question. Lead with the finding. State the actual date range, latest available date, currency, adjustment basis and missing data. Never present daily data as live. Only report calculated metrics. Use Markdown tables for comparisons and embed a report chart with ECharts options when useful. If data is unavailable, say so.";
+    "Use only the selected US equity dataset. Reply in the language requested or the language of the question. Lead with the finding. State the actual date range, latest available date, currency, adjustment basis and missing data. Never present daily data as live. Only report calculated metrics. Use Markdown tables for comparisons. If data is unavailable, say so.";
   return {
     content:
       question.trim() +
       "\n\n" +
       guidance +
+      chartInstruction(lang) +
       (lang === "zh"
         ? " 遵循用户要求；默认用简体中文。"
         : " Use English unless explicitly requested otherwise."),
