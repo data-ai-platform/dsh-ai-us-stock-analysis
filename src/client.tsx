@@ -2,7 +2,7 @@ import { groupResults } from "./turn.ts";
 import { language } from "./language.ts";
 import { Report } from "./report.tsx";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import zh from "../locale/zh.json";
 import en from "../locale/en.json";
 
@@ -72,69 +72,215 @@ function MarketIcon() {
     </svg>
   );
 }
-function Account({ t, force = false, onDone }) {
-  const [state, set] = useState("checking"),
-    [url, setUrl] = useState("");
+function CloudTime({ t, start, end, done = false }: any) {
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    let stop = false,
-      timer;
+    if (done || !start) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [start, done]);
+  const seconds = Math.max(0, Math.floor(((end || now) - start) / 1000));
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+        fontSize: 13,
+        fontWeight: 600,
+        color: "#119384",
+        margin: "12px 0 2px",
+      }}
+    >
+      {t(done ? "cloudDone" : "cloudRunning")}
+      {start && (
+        <span
+          role="timer"
+          style={{ fontVariantNumeric: "tabular-nums", fontWeight: 500 }}
+        >
+          {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+        </span>
+      )}
+    </div>
+  );
+}
+function Account({ t, meta }: any) {
+  const [state, set] = useState("checking"),
+    [url, setUrl] = useState(""),
+    [round, refresh] = useState(0);
+  const [job, setJob] = useState<any>(null),
+    [available, allow] = useState(false);
+  const ticket = meta?.ticket;
+  const busy = useRef(false);
+  useEffect(() => {
+    if (job) return;
+    let stopped = false,
+      timer,
+      seq = 0;
     async function check() {
+      if (busy.current) return;
+      clearTimeout(timer);
+      const n = ++seq;
       try {
+        if (ticket && !meta.id) {
+          const receipt = await (await call("receipt", { ticket })).json();
+          if (stopped || seq !== n || busy.current) return;
+          if (
+            receipt.id ||
+            receipt.state === "permission" ||
+            receipt.state === "error"
+          ) {
+            setJob(receipt);
+            return;
+          }
+          allow(!!receipt.available);
+        }
         const r = await call("account");
         if (!r.ok) throw Error();
         const s = await r.json();
-        if (stop) return;
-        if (s.status === "pending") {
-          set("authorizing");
-          timer = setTimeout(check, 2500);
-        } else if (s.signedIn && (!force || url)) {
+        if (stopped || seq !== n || busy.current) return;
+        if (s.signedIn && !(s.status === "pending" && url)) {
           set("connected");
-          if (url) onDone?.();
-        } else set("login");
+          return;
+        }
+        set(
+          s.status === "pending"
+            ? "authorizing"
+            : s.status === "expired"
+              ? "expired"
+              : s.status === "failed"
+                ? "authFailed"
+                : "login",
+        );
+        if (s.status === "pending") timer = setTimeout(check, 1800);
       } catch {
-        if (!stop) set("error");
+        if (!stopped && seq === n && !busy.current) set("error");
       }
     }
     check();
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
     return () => {
-      stop = true;
+      stopped = true;
+      seq++;
       clearTimeout(timer);
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
     };
-  }, [url]);
-  async function begin() {
+  }, [ticket, round, job]);
+  async function act(resume: boolean) {
+    if (busy.current) return;
+    busy.current = true;
+    set(resume ? (meta.id ? "restoring" : "submitting") : "checking");
     try {
-      set("checking");
-      const r = await call("login", { locale: t("language") });
-      const { authorizeUrl } = await r.json();
-      if (!authorizeUrl?.startsWith("https://domery.ai/connect/authorize?"))
-        throw Error();
-      setUrl(authorizeUrl);
-      set("authorizing");
-      window.open(authorizeUrl, "_blank", "noopener,noreferrer");
+      if (resume) {
+        if (meta.id) {
+          setJob({ id: meta.id, mid: meta.mid, startedAt: meta.startedAt });
+          return;
+        }
+        const data = await (await call("resume", { ticket })).json();
+        if (data.id || data.state === "permission" || data.state === "error")
+          setJob(data);
+        else refresh((x) => x + 1);
+      } else {
+        const r = await call("login", { locale: t("language") });
+        const { authorizeUrl } = await r.json();
+        if (!authorizeUrl?.startsWith("https://domery.ai/connect/authorize?"))
+          throw Error();
+        setUrl(authorizeUrl);
+        window.open(authorizeUrl, "_blank", "noopener,noreferrer");
+        refresh((x) => x + 1);
+      }
     } catch {
       set("error");
+    } finally {
+      busy.current = false;
     }
   }
+  if (job)
+    return (
+      <Card
+        t={t}
+        meta={{
+          title: meta.title,
+          ticket,
+          resumed: true,
+          terminal: true,
+          ...job,
+          state: job.state || "restoring",
+        }}
+      />
+    );
+  if (state === "submitting" || state === "restoring" || state === "checking")
+    return (
+      <div
+        role="status"
+        style={{ ...row, justifyContent: "flex-start", fontSize: 13 }}
+      >
+        <strong>{t("product")}</strong>
+        {t(state === "checking" && ticket ? "restoring" : state)}
+      </div>
+    );
+  const connected = state === "connected",
+    resume = !!meta && connected;
+  if (resume && !available && !meta.id)
+    return (
+      <div role="status" style={{ ...subtle, padding: 10 }}>
+        ✓ {t("authorized")}
+      </div>
+    );
+  const waiting = state === "authorizing";
   return (
     <section style={shell}>
       <div style={row}>
         <MarketIcon />
         <strong style={{ marginRight: "auto" }}>{t("product")}</strong>
-        <span>{t(state)}</span>
+        <span
+          role="status"
+          style={{ color: connected ? "#078579" : undefined }}
+        >
+          {t(state)}
+        </span>
       </div>
       <div style={row}>
-        <div style={{ maxWidth: 300, ...subtle }}>{t("accountHint")}</div>
-        {state === "authorizing" && url ? (
+        <div style={{ flex: "1 1 260px", minWidth: 0 }}>
+          {resume && meta.title && !/domm?ery/i.test(meta.title) && (
+            <div style={{ marginBottom: 5, overflowWrap: "anywhere" }}>
+              {meta.title}
+            </div>
+          )}
+          <div style={subtle}>
+            {resume
+              ? meta.id
+                ? t("readOnly")
+                : t("continueHint")
+              : waiting
+                ? t("returnHint")
+                : t("accountHint")}
+          </div>
+        </div>
+        {waiting && url ? (
           <a href={url} style={button} target="_blank" rel="noreferrer">
-            {t("authorize")} ↗
+            {t("reopen")} ↗
           </a>
         ) : (
           <button
             style={button}
-            disabled={state === "checking"}
-            onClick={begin}
+            onClick={() =>
+              state === "error" ? refresh((x) => x + 1) : act(resume)
+            }
           >
-            {t(state === "connected" ? "reconnect" : "authorize")} ↗
+            {state === "error"
+              ? t("retry")
+              : resume
+                ? t(meta.id ? "restoreReport" : "continueAnalysis")
+                : t(
+                    waiting
+                      ? "reopen"
+                      : connected || state === "expired"
+                        ? "reconnect"
+                        : "authorize",
+                  ) + " ↗"}
           </button>
         )}
       </div>
@@ -148,7 +294,7 @@ function Card({ meta, t }) {
   });
   const [round, refresh] = useState(0);
   useEffect(() => {
-    if (!id || !mid) return;
+    if (!id || !mid || meta.state === "permission") return;
     // The snapshot is complete unless we need fresh links for original images.
     if (meta.state === "ready" && meta.compact && meta.hasImages === false)
       return;
@@ -156,9 +302,10 @@ function Card({ meta, t }) {
       timer,
       errors = 0,
       missing = 0;
+
     async function poll() {
       try {
-        const res = await call("status", { id, mid });
+        const res = await call("status", { id, mid, ticket: meta.ticket });
         if (res.status >= 500 || res.status === 429) throw Error();
         const data = await res.json();
         if (stop) return;
@@ -168,15 +315,16 @@ function Card({ meta, t }) {
           timer = setTimeout(poll, 10000);
           return;
         }
+
         update(data.state ? data : { state: "error" });
         if (data.state === "pending") {
           missing = 0;
-          timer = setTimeout(poll, 12000);
+          timer = setTimeout(poll, meta.resumed ? 6000 : 12000);
         }
       } catch {
         if (stop) return;
         if (++errors <= 3) {
-          update({ state: "reconnecting" });
+          update((previous) => ({ ...previous, state: "reconnecting" }));
           timer = setTimeout(poll, 5000 * 2 ** (errors - 1));
         } else update({ state: "error" });
       }
@@ -186,7 +334,7 @@ function Card({ meta, t }) {
       stop = true;
       clearTimeout(timer);
     };
-  }, [id, mid, round]);
+  }, [id, mid, round, meta.ticket, meta.resumed]);
   const { state } = job;
   const [html, setHtml] = useState("");
   const [extra, setExtra] = useState({});
@@ -232,6 +380,27 @@ function Card({ meta, t }) {
       stop = true;
     };
   }, [id, mid, ready, targets]);
+  if (meta.resumed && state === "restoring")
+    return (
+      <div role="status" style={row}>
+        {t("restoring")}
+      </div>
+    );
+  if (meta.resumed && ["pending", "reconnecting", "checking"].includes(state))
+    return (
+      <>
+        <CloudTime t={t} start={meta.startedAt} />
+        <Report
+          busy
+          t={t}
+          question={meta.title}
+          preview={job.preview}
+          html={job.html}
+          offline={state === "reconnecting"}
+          connecting={state === "checking"}
+        />
+      </>
+    );
   if (
     state === "login" &&
     !(
@@ -242,36 +411,44 @@ function Card({ meta, t }) {
         meta.compact.grid?.length)
     )
   )
-    return (
-      <Account
-        t={t}
-        force
-        onDone={() => {
-          update({ state: id ? "checking" : "authorized" });
-          if (id) refresh((x) => x + 1);
-        }}
-      />
-    );
+    return <Account t={t} meta={meta} />;
   if (
     (state === "ready" && job.summary) ||
     (meta.state === "ready" && meta.compact)
   )
     return (
-      <Report
-        terminal={meta.terminal}
-        question={meta.title}
-        html={html}
-        summary={job.summary || meta.compact}
-        supplements={meta.parts?.slice(1).map((m) => ({
-          summary: extra[m.mid] ?? m.compact,
-          preview: m.preview,
-        }))}
-        preview={meta.preview}
-        steps={meta.steps}
-        t={t}
-        crypto={false}
-        href={link(id)}
-      />
+      <>
+        {meta.resumed && (
+          <CloudTime
+            t={t}
+            start={job.finishedAt ? meta.startedAt : undefined}
+            end={job.finishedAt}
+            done
+          />
+        )}
+        <Report
+          terminal={meta.terminal}
+          question={meta.title}
+          html={html}
+          summary={job.summary || meta.compact}
+          supplements={meta.parts?.slice(1).map((m) => ({
+            summary: extra[m.mid] ?? m.compact,
+            preview: m.preview,
+          }))}
+          preview={meta.preview}
+          steps={meta.steps}
+          t={t}
+          crypto={false}
+          href={link(id)}
+        />
+      </>
+    );
+  if (state === "permission")
+    return (
+      <div role="alert" style={row}>
+        <strong>{t("product")}</strong>
+        {t("permission")}
+      </div>
     );
   const busy = ["checking", "pending", "reconnecting"].includes(state);
   return (
@@ -341,7 +518,13 @@ function reports(snapshot, turn, bridge = false) {
     if (m?.kind === "us-stock-analysis" || m?.kind === "domery-us-stock")
       entries.push(m);
   }
-  return groupResults(entries);
+  const grouped = groupResults(entries);
+  return grouped.filter(
+    (m, i) =>
+      m.state !== "login" ||
+      m.id ||
+      i === grouped.findIndex((x) => x.state === "login" && !x.id),
+  );
 }
 function Tail({ turn, useChat, t }) {
   const serialized = useChat((snapshot) =>
@@ -350,7 +533,11 @@ function Tail({ turn, useChat, t }) {
   return (
     <>
       {JSON.parse(serialized).map((meta, i) => (
-        <Card key={(meta.mid || i) + ":" + meta.state} t={t} meta={meta} />
+        <Card
+          key={(meta.mid || meta.ticket || i) + ":" + meta.state}
+          t={t}
+          meta={meta}
+        />
       ))}
     </>
   );
