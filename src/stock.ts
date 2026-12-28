@@ -26,7 +26,7 @@ export function requestStock(
       question.trim() +
       "\n\n" +
       guidance +
-      chartInstruction(lang) +
+      (question.includes("The client renders") ? "" : chartInstruction(lang)) +
       (lang === "zh"
         ? " 遵循用户要求；默认用简体中文。"
         : " Use English unless explicitly requested otherwise."),

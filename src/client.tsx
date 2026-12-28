@@ -1,5 +1,6 @@
+import { LanguageMenu, useDisplay, translator, chatKey } from "./display.tsx";
 import { groupResults } from "./turn.ts";
-import { language } from "./language.ts";
+import { controlLanguage, language } from "./language.ts";
 import { Report } from "./report.tsx";
 
 import { useState, useEffect, useRef } from "react";
@@ -104,7 +105,7 @@ function CloudTime({ t, start, end, done = false }: any) {
     </div>
   );
 }
-function Account({ t, meta }: any) {
+function Account({ t, meta, scope }: any) {
   const [state, set] = useState("checking"),
     [url, setUrl] = useState(""),
     [round, refresh] = useState(0);
@@ -205,10 +206,12 @@ function Account({ t, meta }: any) {
   if (job)
     return (
       <Card
-        t={t}
+        scope={scope}
         meta={{
           title: meta.title,
           lang: meta.lang,
+          displayLang: meta.displayLang,
+          uiLang: controlLanguage(meta),
           ticket,
           resumed: true,
           terminal: true,
@@ -240,6 +243,7 @@ function Account({ t, meta }: any) {
     <section style={shell}>
       <div style={row}>
         <MarketIcon />
+        <LanguageMenu t={t} />
         <strong style={{ marginRight: "auto" }}>{t("product")}</strong>
         <span
           role="status"
@@ -293,16 +297,11 @@ function Account({ t, meta }: any) {
     </section>
   );
 }
-function translator(lang: "zh" | "en") {
-  const messages = lang === "zh" ? zh.messages : en.messages;
-  return (key: string) =>
-    Object.hasOwn(messages, key)
-      ? messages[key]
-      : (en.messages[key] ?? en.messages.error);
+function Card({ meta, scope = "" }) {
+  const t = useDisplay(meta, scope);
+  return <CardBody meta={meta} t={t} scope={scope} />;
 }
-function Card({ meta, t: fallback }) {
-  const t =
-    meta.lang === "en" || meta.lang === "zh" ? translator(meta.lang) : fallback;
+function CardBody({ meta, t, scope }) {
   const { id, mid } = meta;
   const [job, update] = useState<any>({
     state: meta.state === "ready" ? "checking" : meta.state,
@@ -311,7 +310,13 @@ function Card({ meta, t: fallback }) {
   useEffect(() => {
     if (!id || !mid || meta.state === "permission") return;
     // The snapshot is complete unless we need fresh links for original images.
-    if (meta.state === "ready" && meta.compact && meta.hasImages === false)
+    if (
+      !round &&
+      meta.state === "ready" &&
+      meta.compact &&
+      meta.hasImages === false &&
+      (meta.preview?.market || !meta.ticket)
+    )
       return;
     let stop = false,
       timer,
@@ -395,6 +400,17 @@ function Card({ meta, t: fallback }) {
       stop = true;
     };
   }, [id, mid, ready, targets]);
+  if (meta.partial && meta.preview?.market && !ready)
+    return (
+      <Report
+        partial
+        t={t}
+        reportLang={meta.lang}
+        question={meta.title}
+        preview={meta.preview}
+        href={link(id)}
+      />
+    );
   if (meta.resumed && state === "restoring")
     return (
       <div role="status" style={row}>
@@ -408,6 +424,7 @@ function Card({ meta, t: fallback }) {
         <Report
           busy
           t={t}
+          reportLang={meta.lang}
           question={meta.title}
           preview={job.preview}
           html={job.html}
@@ -426,7 +443,7 @@ function Card({ meta, t: fallback }) {
         meta.compact.grid?.length)
     )
   )
-    return <Account t={t} meta={meta} />;
+    return <Account t={t} scope={scope} meta={meta} />;
   if (
     (state === "ready" && job.summary) ||
     (meta.state === "ready" && meta.compact)
@@ -441,8 +458,24 @@ function Card({ meta, t: fallback }) {
             done
           />
         )}
+        {job.chartUnavailable && !meta.preview?.market && (
+          <div role="status" style={{ ...row, marginBlock: 8 }}>
+            <span style={subtle}>{t("unavailable")}</span>
+            <button
+              type="button"
+              disabled={job.retrying}
+              onClick={() => {
+                update((previous) => ({ ...previous, retrying: true }));
+                refresh((x) => x + 1);
+              }}
+            >
+              {t(job.retrying ? "loadingChart" : "reload")}
+            </button>
+          </div>
+        )}
         <Report
           terminal={meta.terminal}
+          reportLang={meta.lang}
           question={meta.title}
           html={html}
           summary={job.summary || meta.compact}
@@ -450,7 +483,13 @@ function Card({ meta, t: fallback }) {
             summary: extra[m.mid] ?? m.compact,
             preview: m.preview,
           }))}
-          preview={meta.preview}
+          preview={
+            job.preview?.market
+              ? job.preview
+              : meta.preview?.market
+                ? meta.preview
+                : (job.preview ?? meta.preview)
+          }
           steps={meta.steps}
           t={t}
           crypto={false}
@@ -470,6 +509,7 @@ function Card({ meta, t: fallback }) {
     <section style={{ ...shell, maxWidth: 760 }}>
       <div style={{ ...row, borderBottom: "1px solid #8996a330" }}>
         <MarketIcon />
+        <LanguageMenu t={t} />
         <strong>{t("product")}</strong>
         <span
           role="status"
@@ -541,7 +581,9 @@ function reports(snapshot, turn, bridge = false) {
       i === grouped.findIndex((x) => x.state === "login" && !x.id),
   );
 }
-function Tail({ turn, useChat, t }) {
+function Tail({ turn, useChat, t, sessionId }) {
+  const fallbackKey = useChat(chatKey);
+  const scope = sessionId || fallbackKey;
   const serialized = useChat((snapshot) =>
     JSON.stringify(reports(snapshot, turn.turn)),
   );
@@ -550,14 +592,16 @@ function Tail({ turn, useChat, t }) {
       {JSON.parse(serialized).map((meta, i) => (
         <Card
           key={(meta.mid || meta.ticket || i) + ":" + meta.state}
-          t={t}
+          scope={scope}
           meta={meta}
         />
       ))}
     </>
   );
 }
-function ResultBridge({ meta, t, useChat }) {
+function ResultBridge({ meta, t, useChat, sessionId }) {
+  const fallbackKey = useChat(chatKey);
+  const scope = sessionId || fallbackKey;
   // Only the primary result owns this conversation until turnTail takes over.
   const value = useChat((snapshot) => {
     const last = snapshot.timeline?.turnOrder?.at(-1);
@@ -567,9 +611,11 @@ function ResultBridge({ meta, t, useChat }) {
     );
     return group ? JSON.stringify(group) : "";
   });
-  return value ? <Card meta={JSON.parse(value)} t={t} /> : null;
+  return value ? <Card meta={JSON.parse(value)} scope={scope} /> : null;
 }
-function Waiting({ t, preparing, callId }) {
+function Waiting({ initial, preparing, callId, useChat, sessionId }) {
+  const fallbackKey = useChat?.(chatKey);
+  const scope = sessionId || fallbackKey || "";
   const [offline, setOffline] = useState(false);
   const [snapshot, setSnapshot] = useState<any>({});
   useEffect(() => {
@@ -582,7 +628,7 @@ function Waiting({ t, preparing, callId }) {
         if (!r.ok) throw Error();
         const s = await r.json();
         if (!stop) setOffline(false);
-        if (!stop && s.startedAt)
+        if (!stop && (s.startedAt || s.uiLang))
           setSnapshot((previous) => ({
             ...s,
             preview:
@@ -601,10 +647,15 @@ function Waiting({ t, preparing, callId }) {
       clearTimeout(timer);
     };
   }, [preparing, callId]);
+  const t = useDisplay(
+    snapshot.displayLang || snapshot.lang ? snapshot : initial,
+    scope,
+  );
   return (
     <Report
       busy
-      t={snapshot.lang ? translator(snapshot.lang) : t}
+      t={t}
+      reportLang={snapshot.lang}
       connecting={preparing}
       question={snapshot.title}
       preview={snapshot.preview}
@@ -633,10 +684,12 @@ export function apply(ctx) {
   const register = (slot, opts, component) =>
     slots.inject(slot, () =>
       slots.register({ name: slot, locale: name, ...opts }, (props) => {
-        const snapshot = ctx.locale.getSnapshot?.() ?? ctx.locale.getLocale?.();
+        const snapshot = ctx.locale.getSnapshot?.();
         const active =
           typeof snapshot === "string" ? snapshot : snapshot?.active;
-        const lang = language(active ?? props.t?.("language"));
+        const lang = language(
+          active ?? ctx.locale.getLocale?.() ?? props.t?.("language"),
+        );
         const t = translator(lang);
         useEffect(() => {
           if (slot !== "conversation.chat.turnTail") return;
@@ -656,22 +709,43 @@ export function apply(ctx) {
     register(
       "tool.call.toolview",
       { key },
-      ({ block, t, phase, callId, useChat }) =>
+      ({ block, t, phase, callId, useChat, sessionId }) =>
         phase === "preparing" || phase === "start" ? (
           <Waiting
             key={callId ?? block.callId}
             callId={callId ?? block.callId}
-            t={t}
+            useChat={useChat}
+            sessionId={sessionId}
+            initial={{
+              ...block.meta,
+              title:
+                block.meta?.title ??
+                block.input?.question ??
+                block.args?.question ??
+                block.arguments?.question,
+            }}
             preparing={phase === "preparing"}
           />
         ) : (
           <>
             {block.meta?.compact && useChat && (
-              <ResultBridge meta={block.meta} t={t} useChat={useChat} />
+              <ResultBridge
+                meta={block.meta}
+                t={t}
+                useChat={useChat}
+                sessionId={sessionId}
+              />
             )}
             {block.isError && !block.meta && (
               <span role="status" style={subtle}>
-                {t("toolError")}
+                {translator(
+                  controlLanguage({
+                    title:
+                      block.input?.question ??
+                      block.args?.question ??
+                      block.arguments?.question,
+                  }),
+                )("toolError")}
               </span>
             )}
           </>

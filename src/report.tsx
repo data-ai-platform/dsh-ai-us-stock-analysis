@@ -1,3 +1,5 @@
+import { LanguageMenu, localDate } from "./display.tsx";
+import { Quotes } from "./quote-view.tsx";
 import { dailyGrid } from "./turn.ts";
 import { Dashboard } from "./board.tsx";
 import { Live, liveData } from "./live.tsx";
@@ -325,6 +327,15 @@ function datasets(parts, t, crypto) {
       const rows = dailyGrid(preview);
       if (!rows.length) continue;
       rows[0][0] = t("dateTab");
+      if (t.lang)
+        for (const cells of rows.slice(1)) {
+          cells[0] = localDate(t, cells[0]);
+          for (let i = 1; i < cells.length; i++)
+            if (/^[-+]?\d+(?:\.\d+)?$/.test(cells[i]))
+              cells[i] = Number(cells[i]).toLocaleString(t.lang, {
+                maximumFractionDigits: 10,
+              });
+        }
       add(
         "dailyTab",
         rows,
@@ -349,10 +360,13 @@ function label(image, t) {
   return title || t("chartLabel");
 }
 export function Report({
+  reportLang,
   summary,
   terminal,
   supplements = [],
-  crypto,
+  crypto = false,
+  question,
+  partial,
   preview,
   html,
   t,
@@ -364,8 +378,11 @@ export function Report({
   const [selected, select] = useState(0);
   const [bad, fail] = useState("");
   const [choice, pick] = useState("");
+  const [dataChoice, chooseData] = useState("");
   const board = html && html !== bad;
-  if (busy && !board)
+  const quotes = preview?.market?.lines?.[0]?.close?.length > 1;
+
+  if (busy && !board && !quotes)
     return <Live {...{ t, preview, connecting, offline, Table }} />;
   const parts = [{ summary, preview }, ...supplements];
   const charts = parts.flatMap((p) => p.summary?.charts || []);
@@ -373,13 +390,16 @@ export function Report({
     image = charts[index];
   const labels = charts.map((c) => label(c, t));
   const tables = busy ? [] : datasets(parts, t, crypto);
+  const detail = tables.find((x) => x.key === dataChoice) ?? tables[0];
   const tabs = [
     ...(board ? [{ key: "board", label: t("boardTab") }] : []),
+    ...(quotes ? [{ key: "quotes", label: t("quotePrices") }] : []),
     ...(image ? [{ key: "charts", label: t("chartsTab") }] : []),
-    ...tables,
+    ...(quotes && detail ? [{ key: "data", label: t("data") }] : tables),
   ];
   const active = tabs.find((x) => x.key === choice) ?? tabs[0];
-  const table = tables.find((x) => x.key === active?.key);
+  const table =
+    active?.key === "data" ? detail : tables.find((x) => x.key === active?.key);
   const title = image?.plots?.[0]?.title.text || image?.alt;
 
   return (
@@ -392,10 +412,22 @@ export function Report({
         overflowWrap: "anywhere",
       }}
     >
+      {active?.key !== "quotes" && (
+        <div
+          style={{
+            float: "right",
+            marginLeft: 6,
+            position: "relative",
+            zIndex: 1,
+          }}
+        >
+          <LanguageMenu t={t} />
+        </div>
+      )}
       {terminal && active && !preview && summary?.lead && (
         <div style={{ marginBottom: 12 }}>{summary.lead}</div>
       )}
-      {terminal && preview?.grid?.length > 1 && (
+      {terminal && !quotes && preview?.grid?.length > 1 && (
         <div style={{ marginBottom: 12, lineHeight: 1.6 }}>
           {preview.ranking?.length ? (
             <strong>
@@ -441,6 +473,14 @@ export function Report({
             </button>
           ))}
         </div>
+      )}
+      {partial && (
+        <div role="status" style={hint}>
+          {t("partial")}
+        </div>
+      )}
+      {active?.key === "quotes" && (
+        <Quotes {...{ preview, t, crypto, question, summary, reportLang }} />
       )}
       {board && (
         <div hidden={active?.key !== "board"}>
@@ -507,6 +547,27 @@ export function Report({
       )}
       {table && (
         <div key={table.key}>
+          {quotes && tables.length > 1 && (
+            <select
+              aria-label={t("dataset")}
+              value={table.key}
+              onChange={(e) => chooseData(e.target.value)}
+              style={{
+                ...action,
+                border: rule,
+                borderRadius: 6,
+                padding: "5px 9px",
+                marginBottom: 8,
+                background: "light-dark(white,#1d222b)",
+              }}
+            >
+              {tables.map((m) => (
+                <option key={m.key} value={m.key}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          )}
           <div style={{ ...row, ...hint, justifyContent: "space-between" }}>
             <span>
               {[tabs.length === 1 ? table.label : "", table.note]
@@ -523,7 +584,9 @@ export function Report({
       {!active && summary?.lead && <div>{summary.lead}</div>}
       {busy ? (
         <div role="status" style={{ ...hint, marginTop: 9 }}>
-          {t(offline ? "reconnecting" : "updatingBoard")}
+          {quotes && !offline
+            ? t("priceReady")
+            : t(offline ? "reconnecting" : "updatingBoard")}
         </div>
       ) : (
         href && (

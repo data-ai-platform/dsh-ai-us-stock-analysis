@@ -26,15 +26,34 @@ export function replyLanguage(question: string): ReplyLanguage {
       : "zh";
   }
   if (specified) return specified;
-  const han = (text.match(/\p{Script=Han}/gu) || []).length;
-  // A ticker/model identifier is not an English sentence. English prose mentioning
-  // a short Chinese entity name should still get an English answer.
-  const words = (text.match(/\b[a-zA-Z]+\b/g) || []).filter((w) =>
-    /[a-z]/.test(w),
+  return conversationLanguage(question);
+}
+
+// UI follows the original user turn, even when the requested report language differs.
+export function conversationLanguage(question: string): ReplyLanguage {
+  const raw = question.normalize("NFKC");
+  const text = raw.replace(/`[^`]*`|“[^”]*”|「[^」]*」|"[^"\n]*"/gu, " ");
+  const sample = /\p{Letter}/u.test(text) ? text : raw;
+  const han = (sample.match(/\p{Script=Han}/gu) || []).length;
+  if (!han) return "en";
+  // Japanese and Korean often contain Han characters alongside their own scripts.
+  if (/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(sample))
+    return "en";
+  const words = (sample.match(/\p{Script=Latin}+/gu) || []).filter((w) =>
+    /\p{Lowercase_Letter}/u.test(w),
   );
-  if (han === 0)
-    return /\p{Script=Han}/u.test(question) && words.length === 0 ? "zh" : "en";
   return words.length >= 4 && words.length > han ? "en" : "zh";
+}
+
+export function controlLanguage(meta: {
+  uiLang?: string;
+  lang?: string;
+  title?: string;
+}): ReplyLanguage {
+  if (meta.uiLang) return meta.uiLang === "zh" ? "zh" : "en";
+  // Older saved cards only have a turn language or title.
+  if (meta.lang) return meta.lang === "zh" ? "zh" : "en";
+  return conversationLanguage(typeof meta.title === "string" ? meta.title : "");
 }
 
 export function chartInstruction(lang: ReplyLanguage) {

@@ -1,5 +1,11 @@
+import { detectUi } from "./ui-locale.ts";
+import { quoteOnly, quoteRequest } from "./quotes.ts";
 import { continuations, continueChat } from "./resume.ts";
-import { replyInstruction, replyLanguage } from "./language.ts";
+import {
+  conversationLanguage,
+  replyInstruction,
+  replyLanguage,
+} from "./language.ts";
 import {
   turnGuard,
   singleDashboard,
@@ -118,6 +124,8 @@ export function apply(ctx) {
       return once(exec, question, conversation_id, async () => {
         const user = userTurnText(exec, "");
         const lang = replyLanguage(user || question);
+        const displayLang = detectUi(user || question);
+        const uiLang = conversationLanguage(user || question);
         const control = chatControl(user);
         if (control || chatControl(question)) {
           exec.signal.throwIfAborted();
@@ -133,25 +141,35 @@ export function apply(ctx) {
         const key = String(exec.callId);
         exec.signal.throwIfAborted();
         const prefix = "analysis_" + randomUUID().slice(0, 8) + "_";
-        const instructions = `For comparisons over N trading days, select the latest N complete dates shared by all symbols, looking further back as needed unless the user fixed a date range. If fewer are available, use the actual count in the title and explain any gaps. For a price comparison, save a tidy daily CSV (${prefix}daily.csv) as soon as data is available, columns symbol,timeline_date,adjusted_close_price (common completed trading dates only). Use ISO dates. Save ${prefix}metrics.csv with symbol,interval_return_pct,annualized_volatility_pct,max_drawdown_pct in percentage points when calculated. If requested save ${prefix}correlation.csv with symbol and a column per symbol. Use exact symbols, plain numeric cells, no thousands separators. Keep file names and technical details out of the answer. Never invent unavailable data.`;
+        const instructions = `For comparisons over N trading days, select the latest N complete dates shared by all symbols, looking further back as needed unless the user fixed a date range. If fewer are available, use the actual count in the title and explain any gaps. Use ISO dates. Save ${prefix}metrics.csv with symbol,interval_return_pct,annualized_volatility_pct,max_drawdown_pct in percentage points when calculated. If requested save ${prefix}correlation.csv with symbol and a column per symbol. Use exact symbols, plain numeric cells, no thousands separators. Keep file names and technical details out of the answer. Never invent unavailable data.`;
+        const light = quoteOnly(user || question);
+        const instructionsForMode = quoteRequest(false, light, prefix);
         const submit = async (signal?: AbortSignal) =>
           await launch(
             question +
               "\n\n" +
-              instructions +
+              instructionsForMode +
               replyInstruction(lang) +
-              " Reuse the query results for all metrics and views. Validate the data and requested output together once. Recheck only concrete failures, then finish. If a dashboard is requested, generate one interactive HTML file named " +
-              prefix +
-              "dashboard.html with inline styles. Draw the charts directly on the page. Use this exact name throughout. Make the layout responsive to the actual container width. Use two equal columns for four metrics at chat widths, one on phones and four on wide screens. Resize charts with their containers. Do not create extra versions or repeat successful screenshots or audits. Otherwise omit HTML. Lead with a brief finding in the specified output language and state the actual period and units.",
+              (light
+                ? ""
+                : instructions +
+                  " Reuse data and finish after validation. Generate HTML only for an explicit dashboard request, as a single responsive inline file named " +
+                  prefix +
+                  "dashboard.html. Use responsive columns. No external scripts."),
             conversation_id,
             signal,
             lang,
           );
+        let lastQuote;
         try {
+          active.set(key, () => ({ uiLang, lang, displayLang }));
           const { id, mid } = await submit(exec.signal);
           const job = tracker(id, false, prefix, !!conversation_id);
+          lastQuote = () => ({ id, mid, preview: job.snapshot().preview });
           active.set(key, () => ({
             ...job.snapshot(),
+            displayLang,
+            uiLang,
             lang,
             title: question.slice(0, 180),
           }));
@@ -163,8 +181,13 @@ export function apply(ctx) {
             return s;
           }, exec.signal);
           const out = result(state, id, mid, question.slice(0, 180));
-          Object.assign(out.payload, { lang });
+          Object.assign(out.payload, { displayLang, uiLang, lang, light });
           out.text += replyInstruction(lang);
+          if (state !== "ready" && job.snapshot().preview.market)
+            Object.assign(out.payload, {
+              preview: job.snapshot().preview,
+              partial: true,
+            });
           if (state === "ready") {
             const [events] = await Promise.all([
               client(AbortSignal.any([exec.signal, AbortSignal.timeout(5000)]))
@@ -195,7 +218,16 @@ export function apply(ctx) {
               compact,
               hasImages: !!summary?.charts?.length && !saved.length,
             });
+            if (preview.market?.lines.some((l) => l.candles))
+              out.text +=
+                "\\nThe plugin displays validated OHLCV candlesticks. Use renderedCandlesticks for coverage, returns and available taker amount percentages. Daily rows below contain closes only for brevity. Do not report missing OHLCV or recreate charts.";
             out.text += evidence(summary, preview);
+            if (
+              light &&
+              preview.market?.lines.length === 1 &&
+              preview.market.lines[0].candles
+            )
+              Object.assign(out.payload, { terminal: true });
             if (
               hasDashboard &&
               job.finalFiles() &&
@@ -220,7 +252,14 @@ export function apply(ctx) {
           exec.signal.throwIfAborted();
           const state = failure(e);
           const out = result(state);
-          Object.assign(out.payload, { lang });
+          const partial = lastQuote?.();
+          if (state === "error" && partial?.preview?.market)
+            Object.assign(out.payload, {
+              ...partial,
+              partial: true,
+              title: question.slice(0, 180),
+            });
+          Object.assign(out.payload, { displayLang, uiLang, lang });
           out.text += replyInstruction(lang);
           if (state === "login")
             Object.assign(out.payload, {
@@ -254,15 +293,19 @@ export function apply(ctx) {
     },
     ...presentation,
     async execute({ conversation_id: id, message_id: mid }, exec) {
+      const displayLang = detectUi(userTurnText(exec, ""));
       try {
         const current = await status(id, mid, exec.signal);
         const out = result(current.state, id, mid);
+        Object.assign(out.payload, { displayLang });
         if (current.state === "ready") out.text += evidence(current.summary);
         return out;
       } catch (e) {
         const state = failure(e);
         if (state !== "error") exec.concludeTurn?.();
-        return result(state, id, mid);
+        const out = result(state, id, mid);
+        Object.assign(out.payload, { displayLang });
+        return out;
       }
     },
   });

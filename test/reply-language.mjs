@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { replyLanguage, replyInstruction } from "../src/language.ts";
+import {
+  conversationLanguage,
+  controlLanguage,
+  replyLanguage,
+  replyInstruction,
+} from "../src/language.ts";
 for (const [q, expected] of [
   ["比较 BTC、ETH 和 NVDA 的走势", "zh"],
   ["Rank GPT and DeepSeek by token usage", "en"],
@@ -19,4 +24,22 @@ for (const [q, expected] of [
 test("language instructions cover both prose and charts", () => {
   assert.match(replyInstruction("zh"), /简体中文.*图例/);
   assert.match(replyInstruction("en"), /chart legends.*English/);
+});
+
+test("controls follow conversation language, not the requested output language", () => {
+  for (const [q, want] of [
+    ["分析 TSLA，用英文回答", "zh"],
+    ["Show BTC. Answer in Chinese.", "en"],
+    ["英偉達最近走勢", "zh"],
+    ["株価の推移を分析してください", "en"],
+    ["삼성 株価 비교", "en"],
+    ["Analiza BTC y ETH", "en"],
+    ["TSLA MACD", "en"],
+    ["", "en"],
+  ]) {
+    assert.equal(conversationLanguage(q), want, q);
+    assert.equal(controlLanguage({ title: q }), want, q);
+  }
+  assert.equal(controlLanguage({ uiLang: "zh", lang: "en" }), "zh");
+  assert.equal(controlLanguage({ uiLang: "en", lang: "zh" }), "en");
 });

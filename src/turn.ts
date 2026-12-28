@@ -40,6 +40,41 @@ export function evidence(summary: any, preview: any = {}) {
     dates: summary?.dates || preview.dates,
     unit: preview.unit ?? (preview.market ? "close" : undefined),
   };
+  const candles = preview.market?.lines?.filter((l) => l.candles?.length);
+  if (candles?.length) {
+    const dates = preview.market.dates;
+    data.renderedCandlesticks = candles.map((l) => {
+      const [open, high, low, volume] = l.candles.at(-1);
+      const close = l.close.at(-1);
+      const amounts = l.volume;
+      const total = amounts?.reduce((s, v) => s + v, 0);
+      const buy =
+        total > 0 && l.candles.every((b) => b[4] != null)
+          ? l.candles.reduce((s, b) => s + b[4], 0)
+          : undefined;
+      let peak = l.close[0],
+        drawdown = 0;
+      for (const v of l.close) {
+        peak = Math.max(peak, v);
+        drawdown = Math.min(drawdown, 100 * (v / peak - 1));
+      }
+      return {
+        symbol: l.name,
+        first: dates[0],
+        last: dates.at(-1),
+        bars: dates.length,
+        latestOHLCV: { open, high, low, close, volume },
+        intervalReturnPct: 100 * (close / l.close[0] - 1),
+        maxCloseDrawdownPct: drawdown,
+        ...(buy != null
+          ? {
+              takerBuyAmountPct: (100 * buy) / total,
+              takerSellAmountPct: (100 * (total - buy)) / total,
+            }
+          : {}),
+      };
+    });
+  }
   if (grid) data.grid = grid.slice(0, 51);
   if (daily.length) data.daily = daily;
   if (preview.market?.lines?.some((l) => l.volume)) {
@@ -56,7 +91,8 @@ export function evidence(summary: any, preview: any = {}) {
   // Preserve complete rows and indicate omissions. Never cut a JSON string.
   for (const key of ["quoteVolume", "daily", "grid"]) {
     while (data[key]?.length > 2 && JSON.stringify(data).length > 12000) {
-      data[key].splice(key === "daily" ? 1 : -1, 1);
+      const count = Math.max(1, Math.floor((data[key].length - 2) / 4));
+      data[key].splice(key === "daily" ? 1 : -count, count);
       data.truncated = true;
     }
   }

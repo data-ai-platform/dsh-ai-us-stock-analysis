@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { tracker } from "./progress.ts";
 import { createHash } from "node:crypto";
 import type { continuations } from "./resume.ts";
@@ -118,27 +119,8 @@ export function handlers(
       if (action === "status") {
         const result = await status(id, mid, request.signal);
         if (!pending || !ticket) return json(result);
-        if (result.state === "ready") {
-          const observed = previews.has(ticket);
-          previews.delete(ticket);
-          if (observed)
-            return json({
-              ...result,
-              finishedAt: await pending.finish(ticket, id, mid),
-            });
-          const receipt = await pending.resolve(ticket, false);
-          return json({
-            ...result,
-            finishedAt:
-              "id" in receipt && receipt.id === id && receipt.mid === mid
-                ? receipt.finishedAt
-                : undefined,
-          });
-        }
-        if (result.state !== "pending") {
-          if (result.state !== "unresolved") previews.delete(ticket);
+        if (result.state !== "ready" && result.state !== "pending")
           return json(result);
-        }
         const receipt = await pending.resolve(ticket, false);
         if (
           !("id" in receipt) ||
@@ -148,6 +130,42 @@ export function handlers(
         )
           return json(result);
         let task = previews.get(ticket);
+        if (result.state === "ready") {
+          // A reopened card can see ready on its first poll. Only read files
+          // belonging to this submission, never those from a later follow-up.
+          const final = task ?? tracker(id, false, receipt.prefix, true);
+          // Concurrent history restores can lose an inventory or file read.
+          // Retry reads only. Never replay the analysis or reset its clock.
+          for (let attempt = 0; attempt < 4; attempt++) {
+            if (attempt)
+              await sleep(550 * 2 ** attempt + Math.random() * 900, undefined, {
+                signal: request.signal,
+              });
+            await final.tick(client, request.signal, true);
+            const files = final.finalFiles();
+            if (
+              final.snapshot().preview.market ||
+              (files &&
+                !files.some((f) => f.name === receipt.prefix + "daily.csv"))
+            )
+              break;
+          }
+          previews.delete(ticket);
+          return json({
+            ...result,
+            ...(!final.snapshot().preview.market &&
+            (!final.finalFiles() ||
+              final
+                .finalFiles()
+                ?.some((f) => f.name === receipt.prefix + "daily.csv"))
+              ? { chartUnavailable: true }
+              : {}),
+            preview: final.snapshot().preview,
+            finishedAt: task
+              ? await pending.finish(ticket, id, mid)
+              : receipt.finishedAt,
+          });
+        }
         if (!task) {
           task = tracker(id, false, receipt.prefix, !!receipt.followUp);
           previews.set(ticket, task);

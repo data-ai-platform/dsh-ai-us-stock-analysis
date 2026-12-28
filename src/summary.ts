@@ -1,3 +1,4 @@
+import { levelsFrom } from "./finance.ts";
 import { chronological, family, priority, timeHeader } from "./metrics.ts";
 import { unified } from "unified";
 import parse from "remark-parse";
@@ -269,7 +270,9 @@ export function summarize(text: string) {
         return short(v, 50);
       }),
     ) ?? [];
+  const levels = levelsFrom(tables);
   return {
+    ...(levels.length ? { levels } : {}),
     title: /domm?ery/i.test(title) ? "" : title,
     dates,
     lead,

@@ -27,7 +27,7 @@ function date(v: unknown) {
 export function prices(rows: Row[], crypto: boolean) {
   const grouped = new Map<
     string,
-    Map<string, { price: number; volume: number | null }>
+    Map<string, { price: number; volume: number | null; candle?: number[] }>
   >();
   for (const r of rows) {
     const day = date(r.timeline_date ?? r.date ?? r.trade_date);
@@ -35,14 +35,48 @@ export function prices(rows: Row[], crypto: boolean) {
     const price = number(
       crypto
         ? r.close
-        : (r.adjusted_close_price ?? r.adjusted_close ?? r.adj_close),
+        : (r.price_close ??
+            r.adjusted_close_price ??
+            r.adjusted_close ??
+            r.adj_close),
     );
     const volume = number(r.quote_asset_volume);
     if (!day || !ticker(symbol) || price === null || price <= 0) return;
     if (!grouped.has(symbol)) grouped.set(symbol, new Map());
     const map = grouped.get(symbol)!;
     if (map.has(day) || grouped.size > 10) return;
+    // Traded units are separate from quote turnover. Never infer missing OHLC.
+    const open = number(crypto ? r.open : r.price_open),
+      high = number(crypto ? r.high : r.price_high),
+      low = number(crypto ? r.low : r.price_low);
+    const units = number(crypto ? r.volume : r.volume_1d);
+    const buy = number(r.taker_buy_quote_asset_volume);
+    const candle =
+      (crypto || r.price_close != null) &&
+      open != null &&
+      high != null &&
+      low != null &&
+      units != null &&
+      units >= 0 &&
+      low > 0 &&
+      low <= Math.min(open, price) &&
+      high >= Math.max(open, price)
+        ? [
+            open,
+            high,
+            low,
+            units,
+            ...(crypto &&
+            buy != null &&
+            volume != null &&
+            buy >= 0 &&
+            buy <= volume
+              ? [buy]
+              : []),
+          ]
+        : undefined;
     map.set(day, {
+      candle,
       price,
       volume: volume !== null && volume >= 0 ? volume : null,
     });
@@ -65,13 +99,16 @@ export function prices(rows: Row[], crypto: boolean) {
   const dates = Array.from(grouped.get(symbols[0])!.keys())
     .filter((d) => symbols.every((s) => grouped.get(s)!.has(d)))
     .sort();
-  if (dates.length < 2 || dates.length > 366) return;
+  if (dates.length < 2 || dates.length * symbols.length > 5000) return;
   const lines = symbols.map((name) => {
     const points = dates.map((d) => grouped.get(name)!.get(d)!);
     const close = points.map((p) => p.price);
     return {
       name,
       close,
+      ...(points.every((p) => p.candle)
+        ? { candles: points.map((p) => p.candle!) }
+        : {}),
       ...(crypto && points.every((p) => p.volume != null)
         ? { volume: points.map((p) => p.volume!) }
         : {}),
@@ -163,7 +200,9 @@ export type Preview = {
   fileCount?: number;
 };
 export function assemble(tables: Row[][], crypto: boolean): Preview {
-  const market = tables.map((t) => prices(t, crypto)).find(Boolean);
+  const candidates = tables.map((t) => prices(t, crypto)).filter(Boolean);
+  const market =
+    candidates.find((m) => m?.lines.every((l) => l.candles)) ?? candidates[0];
   const aligned = (names: string[]) =>
     !market ||
     (market.lines.length === names.length &&

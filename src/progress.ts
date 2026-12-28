@@ -101,7 +101,7 @@ export function tracker(
       (f) => !tables.has(f.path) || (final && !/sql_query/.test(f.name)),
     );
     for (let i = 0; i < todo.length; i += 3) {
-      signal.throwIfAborted();
+      if (signal.aborted) break;
       await Promise.allSettled(
         todo.slice(i, i + 3).map(async (f) => {
           const rows = await readTable(f, signal);
@@ -109,7 +109,8 @@ export function tracker(
         }),
       );
     }
-    if (signal.aborted) return;
+    // A slow auxiliary file must not discard a completed daily series.
+    if (signal.aborted && (!final || !tables.size)) return;
     const next = assemble(
       chosen.flatMap((f) => (tables.has(f.path) ? [tables.get(f.path)!] : [])),
       crypto,
@@ -151,9 +152,12 @@ export function tracker(
         if (!final) return;
         await inFlight;
       }
-      if (!final && Date.now() - last < 15000) return;
+      if (!final && Date.now() - last < (current.market ? 15000 : 5500)) return;
       last = Date.now();
-      const scoped = AbortSignal.any([signal, AbortSignal.timeout(6500)]);
+      const scoped = AbortSignal.any([
+        signal,
+        AbortSignal.timeout(final ? 11500 : 6500),
+      ]);
       inFlight = getApi(scoped)
         .then((api) => refresh(api, scoped, final))
         .catch(() => {})

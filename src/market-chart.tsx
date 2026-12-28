@@ -57,6 +57,8 @@ export function MarketChart({
   const ref = useRef<HTMLDivElement>(null);
   const { market, matrix } = preview;
   const instance = useRef<any>(null);
+  const locale = useRef(t.lang);
+  locale.current = t.lang;
   const heat = mode === "heat";
   const height = heat
     ? Math.min(450, Math.max(224, 48 * matrix.names.length + 56))
@@ -66,6 +68,9 @@ export function MarketChart({
         ? 202
         : 234;
   const label = t(mode);
+  useEffect(() => {
+    instance.current?.resize();
+  }, [t.lang]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -112,7 +117,14 @@ export function MarketChart({
           inRange: { color: ["#f08d80", "#f1f3f7", "#38c3b3"] },
         };
         option.tooltip.formatter = ({ value: [x, y, n] }) =>
-          names[x] + " × " + names[y] + "   " + n.toFixed(3);
+          names[x] +
+          " × " +
+          names[y] +
+          "   " +
+          n.toLocaleString(locale.current || "en", {
+            minimumFractionDigits: 3,
+            maximumFractionDigits: 3,
+          });
         option.series = [
           {
             type: "heatmap",
@@ -125,7 +137,11 @@ export function MarketChart({
             label: {
               show: el.clientWidth / names.length > 45,
               color: "#162d37",
-              formatter: (p) => p.value[2].toFixed(2),
+              formatter: (p) =>
+                p.value[2].toLocaleString(locale.current || "en", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                }),
             },
           },
         ];
@@ -133,8 +149,9 @@ export function MarketChart({
         const bars = mode === "turnover",
           dd = mode === "drawdown";
         const format = (n: number) =>
-          n.toLocaleString("en-US", { maximumFractionDigits: 2 }) +
-          (bars ? "" : "%");
+          n.toLocaleString(locale.current || "en-US", {
+            maximumFractionDigits: 2,
+          }) + (bars ? "" : "%");
         option.tooltip.valueFormatter = format;
         option.grid = {
           ...option.grid,
@@ -166,7 +183,9 @@ export function MarketChart({
             ...axisLabel,
             formatter: (v) =>
               bars
-                ? Intl.NumberFormat("en", { notation: "compact" }).format(v)
+                ? Intl.NumberFormat(locale.current || "en", {
+                    notation: "compact",
+                  }).format(v)
                 : format(v),
           },
           splitLine: { lineStyle: { color: "#8594a632", type: "dashed" } },

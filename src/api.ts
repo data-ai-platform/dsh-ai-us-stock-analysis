@@ -116,7 +116,7 @@ export function makeDomeryApi(
       if (typeof code === "number" && code !== 0) {
         const message = String(result.message ?? result.msg ?? "");
         throw new DomeryApiError(
-          code === 401
+          code === 401 || code === 131202
             ? "auth"
             : code === 403
               ? "permission"
