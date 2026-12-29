@@ -1,38 +1,34 @@
+import { restoreNews } from "./report-read.ts";
+
 import { setTimeout as sleep } from "node:timers/promises";
 import { tracker } from "./progress.ts";
-import { createHash } from "node:crypto";
+import { credential } from "./session.ts";
 import type { continuations } from "./resume.ts";
-const fingerprint = (v: string) =>
-  createHash("sha256").update(v.trim()).digest("hex");
-let rejected = "";
 import { fetchDashboard } from "./dashboard.ts";
 import { loadChart } from "./source.ts";
 import { language } from "./language.ts";
 import { summarize } from "./summary.ts";
-import { readFile } from "node:fs/promises";
+
 import { DomeryApiError, makeDomeryApi } from "./api.ts";
 import { base, settings } from "./config.ts";
 import { start, inspect, valid } from "./stock.ts";
 import type { account } from "./account.ts";
 export function client(signal?: AbortSignal) {
-  return readFile(settings.tokenFile, "utf8")
-    .catch(() => "")
-    .then((raw) => {
-      const token = raw.trim();
-      if (!token) throw new DomeryApiError("auth", "Missing credentials");
-      return makeDomeryApi(
-        {
-          apiUrl: base + "/external/abi_shakespeare/openapi/open/skills",
-          timeoutMs: 30000,
-          token,
-        },
-        fetch,
-        signal,
-        () => {
-          rejected = fingerprint(token);
-        },
-      );
-    });
+  return credential(settings).then((raw) => {
+    const token = raw.trim();
+    if (!token) throw new DomeryApiError("auth", "Missing credentials");
+    return makeDomeryApi(
+      {
+        apiUrl: base + "/external/abi_shakespeare/openapi/open/skills",
+        timeoutMs: 30000,
+        token,
+      },
+      fetch,
+      signal,
+      undefined,
+      (old) => credential(settings, old),
+    );
+  });
 }
 export function failure(e: unknown) {
   if (e instanceof DomeryApiError) {
@@ -46,8 +42,9 @@ export async function launch(
   id?: string,
   signal?: AbortSignal,
   lang?: "zh" | "en",
+  search?: boolean,
 ) {
-  return start(await client(signal), q, id, lang);
+  return start(await client(signal), q, id, lang, search);
 }
 export async function status(id: string, mid: string, signal?: AbortSignal) {
   const result = await inspect(await client(signal), id, mid);
@@ -75,6 +72,7 @@ export function handlers(
   auth: ReturnType<typeof account>,
   active = new Map<string, () => unknown>(),
   pending?: ReturnType<typeof continuations>,
+  gate?: ReturnType<typeof import("./gate.ts").confirmations>,
 ) {
   // Reuse the regular per-analysis file tracker. A read-only status check
   // cannot start a task. Scope previews to the exact receipt and message.
@@ -86,21 +84,19 @@ export function handlers(
     )
       return json({}, 415);
     try {
-      const { action, id, mid, locale, callId, ticket } = await request.json();
+      const { action, id, mid, locale, callId, ticket, reconnect } =
+        await request.json();
+      if (action === "confirm" && typeof ticket === "string")
+        return json({ accepted: gate?.confirm(ticket) === true });
       if (action === "progress" && typeof callId === "string")
         return json(active.get(callId)?.() ?? {});
-      if (action === "login") return json(await auth.login(language(locale)));
+      if (action === "login") {
+        if (reconnect !== true && (await auth.status()).signedIn)
+          return json({ signedIn: true });
+        return json(await auth.login(language(locale)));
+      }
       if (action === "account") {
         const current = await auth.status();
-        if (
-          current.signedIn &&
-          rejected &&
-          fingerprint(await readFile(settings.tokenFile, "utf8")) === rejected
-        )
-          return json({
-            signedIn: false,
-            status: current.status === "pending" ? "pending" : "expired",
-          });
         return json(current);
       }
       if (pending && (action === "resume" || action === "receipt"))
@@ -161,6 +157,16 @@ export function handlers(
               ? { chartUnavailable: true }
               : {}),
             preview: final.snapshot().preview,
+            ...(receipt.search === false
+              ? {}
+              : await restoreNews(
+                  client,
+                  id,
+                  mid,
+                  request.signal,
+                  final.snapshot().preview,
+                  receipt.search,
+                )),
             finishedAt: task
               ? await pending.finish(ticket, id, mid)
               : receipt.finishedAt,

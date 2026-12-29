@@ -1,3 +1,5 @@
+import { Explorer } from "./explorer.tsx";
+import { words } from "./labels.ts";
 import { LanguageMenu, localDate } from "./display.tsx";
 import { Quotes } from "./quote-view.tsx";
 import { dailyGrid } from "./turn.ts";
@@ -360,6 +362,8 @@ function label(image, t) {
   return title || t("chartLabel");
 }
 export function Report({
+  inputActions,
+  news,
   reportLang,
   summary,
   terminal,
@@ -373,8 +377,10 @@ export function Report({
   href,
   busy,
   offline,
+  inlineProgress,
   connecting,
 }: any) {
+  const [day, focus] = useState("");
   const [selected, select] = useState(0);
   const [bad, fail] = useState("");
   const [choice, pick] = useState("");
@@ -383,7 +389,9 @@ export function Report({
   const quotes = preview?.market?.lines?.[0]?.close?.length > 1;
 
   if (busy && !board && !quotes)
-    return <Live {...{ t, preview, connecting, offline, Table }} />;
+    return (
+      <Live {...{ t, preview, connecting, offline, Table, inlineProgress }} />
+    );
   const parts = [{ summary, preview }, ...supplements];
   const charts = parts.flatMap((p) => p.summary?.charts || []);
   const index = charts[selected] ? selected : 0,
@@ -480,7 +488,21 @@ export function Report({
         </div>
       )}
       {active?.key === "quotes" && (
-        <Quotes {...{ preview, t, crypto, question, summary, reportLang }} />
+        <Quotes
+          {...{
+            news,
+            day,
+            inputActions,
+            busy,
+            focus,
+            preview,
+            t,
+            crypto,
+            question,
+            summary,
+            reportLang,
+          }}
+        />
       )}
       {board && (
         <div hidden={active?.key !== "board"}>
@@ -581,8 +603,16 @@ export function Report({
           <Table grid={table.grid} t={t} title={table.label} />
         </div>
       )}
+      {!busy && !quotes && (
+        <Explorer
+          question={question}
+          crypto={crypto}
+          plugin="AI US Stock Analysis"
+          {...{ preview, t, news, day, focus, inputActions }}
+        />
+      )}
       {!active && summary?.lead && <div>{summary.lead}</div>}
-      {busy ? (
+      {busy && inlineProgress ? null : busy ? (
         <div role="status" style={{ ...hint, marginTop: 9 }}>
           {quotes && !offline
             ? t("priceReady")
@@ -604,7 +634,14 @@ export function Report({
                 fontWeight: 600,
               }}
             >
-              {t("continueReport")} ↗
+              {news?.length
+                ? words(t.lang).eventReport
+                : preview?.daily
+                  ? words(t.lang).usageReport
+                  : preview?.market
+                    ? words(t.lang).priceReport
+                    : t("continueReport")}{" "}
+              ↗
             </a>
           </div>
         )

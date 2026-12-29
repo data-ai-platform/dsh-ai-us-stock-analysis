@@ -1,8 +1,13 @@
+import { words } from "./labels.ts";
+import { Explorer } from "./explorer.tsx";
+import { topicIndex } from "./chronology.ts";
+import { Track } from "./track.tsx";
+import { evidence } from "./signals.ts";
 import { LanguageMenu, localDate } from "./display.tsx";
 import { replyLanguage } from "./language.ts";
 import { windows, identity, comparative } from "./finance.ts";
 import { useEffect, useState, useRef } from "react";
-import { init, dispose } from "klinecharts";
+import { init, dispose, registerOverlay } from "klinecharts";
 import { aggregate, type Bar } from "./quotes.ts";
 import { MarketChart } from "./market-chart.tsx";
 import { row, action, hint, accent, rule } from "./inline.tsx";
@@ -31,7 +36,15 @@ const control = {
 };
 function Buttons({ options, value, select }) {
   return (
-    <div style={{ ...row, gap: 2 }}>
+    <div
+      style={{
+        ...row,
+        gap: 2,
+        background: "#8194aa12",
+        padding: 3,
+        borderRadius: 9,
+      }}
+    >
       {options.map(([id, title]) => (
         <button
           type="button"
@@ -60,7 +73,8 @@ function Select({ label, items, value, set }) {
       style={{
         ...control,
         border: rule,
-        background: "light-dark(white,#1d222b)",
+        background: "light-dark(#f7f9fc,#222936)",
+        borderColor: "#8093aa22",
       }}
     >
       {items.map(([id, text]) => (
@@ -71,14 +85,55 @@ function Select({ label, items, value, set }) {
     </select>
   );
 }
-function Canvas({ levels, bars, main, sub, red, large, zh, t }) {
+function Canvas({
+  day,
+  filter,
+  setFilter,
+  selecting,
+  onSpan,
+  news,
+  focus,
+  levels,
+  bars,
+  main,
+  sub,
+  red,
+  large,
+  zh,
+  t,
+}) {
   const instance = useRef(null);
+  const startX = useRef<number | null>(null);
+  const [pixels, paint] = useState<number[]>();
+  useEffect(() => {
+    paint(undefined);
+    startX.current = null;
+  }, [selecting, bars.length]);
+  function drag(e, done = false) {
+    const x0 = startX.current;
+    if (x0 == null || !instance.current) return;
+    const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
+    const bounds = [Math.min(x0, x), Math.max(x0, x)];
+    paint(bounds);
+    if (done) {
+      startX.current = null;
+      const pair = instance.current
+        .convertFromPixel(
+          bounds.map((x) => ({ x })),
+          {},
+        )
+        .map((p) => Math.max(0, Math.min(bars.length - 1, p.dataIndex)));
+      if (pair.every(Number.isInteger)) onSpan(pair);
+    }
+  }
+
   const { fmt, date } = formats(t);
   const ref = useRef<HTMLDivElement>(null);
   const [cursor, move] = useState<Bar>();
   const [error, fail] = useState(false);
   // Polling delivers new object identities even while the series is unchanged.
-  const key = JSON.stringify([bars, levels]);
+  const key = JSON.stringify([bars, levels, news, filter]);
+  const downX = useRef<number | null>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -130,6 +185,42 @@ function Canvas({ levels, bars, main, sub, red, large, zh, t }) {
           { id: "candle_pane" },
         );
       chart.applyNewData(bars);
+      if (news?.length) {
+        for (const type of [0, 1]) {
+          const name = "quoteSignal" + type;
+          registerOverlay({
+            name,
+            totalStep: 2,
+            createPointFigures: ({ coordinates: [{ x, y }] }) => [
+              {
+                type: "circle",
+                attrs: { x, y: y + (type ? -9 : 9), r: 3.6 },
+                styles: { color: type ? "#b97a1a" : "#446dc6" },
+              },
+            ],
+          });
+          for (const m of news.filter(
+            (m) => m.type === type && (!filter || filter === type + 1),
+          )) {
+            const bar = bars.find((b) => b.timestamp === Date.parse(m.date));
+            if (bar)
+              chart.createOverlay({
+                name,
+                lock: true,
+                points: [
+                  {
+                    timestamp: bar.timestamp,
+                    value: type ? bar.high : bar.low,
+                  },
+                ],
+                onClick: () => {
+                  focus(m.date);
+                  return true;
+                },
+              });
+          }
+        }
+      }
       for (const l of levels)
         chart.createOverlay({
           name: "horizontalStraightLine",
@@ -171,7 +262,8 @@ function Canvas({ levels, bars, main, sub, red, large, zh, t }) {
   useEffect(() => {
     instance.current?.setLocale(zh ? "zh-CN" : "en-US");
   }, [zh]);
-  const b = cursor || bars.at(-1);
+  const b =
+    cursor || bars.find((b) => b.timestamp === Date.parse(day)) || bars.at(-1);
   return (
     <div onMouseLeave={() => move(undefined)}>
       <div
@@ -189,24 +281,101 @@ function Canvas({ levels, bars, main, sub, red, large, zh, t }) {
       {error && (
         <div role="alert">{t("unavailable") + " · " + t("seeDaily")}</div>
       )}
-      <div
-        data-kline=""
-        ref={ref}
-        style={{
-          height: error
-            ? 0
-            : large
-              ? "min(65vh,750px)"
-              : sub === "off"
-                ? 280
-                : 366,
-          width: "100%",
-        }}
-      />
+      <div style={{ position: "relative" }}>
+        <div
+          data-kline=""
+          onPointerDownCapture={(e) => {
+            downX.current = e.clientX;
+          }}
+          onPointerUpCapture={(e) => {
+            if (
+              !news?.length ||
+              selecting ||
+              downX.current == null ||
+              Math.abs(downX.current - e.clientX) > 4
+            )
+              return;
+            const pos = instance.current?.convertFromPixel(
+              { x: e.clientX - e.currentTarget.getBoundingClientRect().left },
+              {},
+            );
+            if (bars[pos?.dataIndex])
+              focus(
+                new Date(bars[pos.dataIndex].timestamp)
+                  .toISOString()
+                  .slice(0, 10),
+              );
+          }}
+          ref={ref}
+          style={{
+            height: error
+              ? 0
+              : large
+                ? "min(65vh,750px)"
+                : sub === "off"
+                  ? 280
+                  : 366,
+            width: "100%",
+          }}
+        />
+        {selecting && !error && (
+          <div
+            data-candle-range=""
+            style={{
+              position: "absolute",
+              inset: 0,
+              zIndex: 4,
+              cursor: "crosshair",
+              touchAction: "none",
+              overflow: "hidden",
+            }}
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              startX.current =
+                e.clientX - e.currentTarget.getBoundingClientRect().left;
+              paint(undefined);
+            }}
+            onPointerMove={(e) => drag(e)}
+            onPointerUp={(e) => drag(e, true)}
+            onPointerCancel={() => {
+              startX.current = null;
+              paint(undefined);
+            }}
+          >
+            {pixels && (
+              <div
+                style={{
+                  position: "absolute",
+                  left: pixels[0],
+                  width: Math.max(1, pixels[1] - pixels[0]),
+                  height: "100%",
+                  background: "#12998822",
+                  borderInline: "1px solid #119887",
+                  pointerEvents: "none",
+                }}
+              />
+            )}
+          </div>
+        )}
+      </div>
+      {!error && !!news?.length && (
+        <Track
+          key={key + main + sub + red + large}
+          events={news}
+          {...{ bars, instance, day, focus, t, selecting, filter, setFilter }}
+          tracking={ref.current?.clientHeight || (sub === "off" ? 280 : 366)}
+        />
+      )}
     </div>
   );
 }
 export function Quotes({
+  day,
+  inputActions,
+  busy,
+  news,
+  focus,
   summary,
   preview,
   t,
@@ -267,8 +436,15 @@ export function Quotes({
       timestamp: Date.parse(market.dates[i]),
     })) || [];
   const last = daily.at(-1);
-  const change = last ? 100 * (last.close / daily.at(-2).close - 1) : 0;
+  const activeIndex = period === "D" && line ? market.dates.indexOf(day) : -1;
+  const shown = activeIndex >= 0 ? daily[activeIndex] : last;
+  const prev = activeIndex >= 0 ? daily[activeIndex - 1] : daily.at(-2);
+  const change = shown && prev ? 100 * (shown.close / prev.close - 1) : 0;
   const options = windows(market.dates, crypto);
+  for (const len of [20, 40, 60])
+    if (n > len && !options.some((o) => o[0] === len))
+      options.push([len, len + "D"]);
+  const [filter, setFilter] = useState(0);
   const activeRange = options.some((o) => o[0] === range) ? range : 0;
   const asset = identity(line?.name || market.lines[0].name, crypto);
   const comparisons = modes.filter(
@@ -335,6 +511,55 @@ export function Quotes({
     (sub === "RSI" && bars.length < 7) ||
     (sub === "KDJ" && bars.length < 9) ||
     (main === "MA" && bars.length < 5);
+  const [selecting, arm] = useState(false);
+  const [selection, save] = useState<number[]>();
+  const clear = () => {
+    arm(false);
+    save(undefined);
+  };
+  useEffect(clear, [period, current, activeRange, large, main, sub]);
+  const embedded = !!last && period === "D" && !error;
+  const signalData =
+    line && period === "D"
+      ? evidence(
+          market.dates,
+          [{ l: line }],
+          news,
+          false,
+          crypto,
+          n - sliced.length,
+        )
+      : null;
+  const trackEvents = signalData
+    ? [
+        ...signalData.marks.map((m) => ({
+          date: m.date,
+          delta: m.delta,
+          type: 0,
+        })),
+        ...Array.from(
+          new Set(
+            signalData.sources.filter((x) => x.s.checked).map((x) => x.s.date),
+          ),
+        )
+          .filter((d) => sliced.some((b) => b.timestamp === Date.parse(d)))
+          .map((date) => ({
+            date,
+            type: 1,
+            review:
+              signalData.sources.find((x) => x.s.checked && x.s.date === date)
+                ?.type === 1,
+            topic: topicIndex(
+              signalData.sources.find((x) => x.s.checked && x.s.date === date)
+                ?.s.title || "",
+            ),
+          })),
+      ]
+    : [];
+  useEffect(() => {
+    setFilter(0);
+    focus("");
+  }, [period, current, activeRange]);
   const body = (
     <div
       data-quotes=""
@@ -413,7 +638,7 @@ export function Quotes({
                 lineHeight: 1.1,
               }}
             >
-              {fmt(last.close)}
+              {fmt(shown.close)}
             </strong>
             <span style={hint}>{asset.currency}</span>
             <span
@@ -428,11 +653,11 @@ export function Quotes({
                 fontSize: 14,
               }}
             >
-              {pct(change)}{" "}
+              {prev ? pct(change) : "—"}{" "}
               <span style={{ fontSize: 11 }}>{t("dayChange")}</span>
             </span>
             <span style={{ ...hint, marginLeft: "auto" }}>
-              {localDate(t, market.dates.at(-1))} · {t("close")}
+              {localDate(t, shown.timestamp)} · {t("close")}
             </span>
           </div>
           <div
@@ -444,7 +669,7 @@ export function Quotes({
             }}
           >
             <Buttons
-              options={[...options, [0, "ALL"]]}
+              options={[...options, [0, words(t.lang).all]]}
               value={activeRange}
               select={span}
             />
@@ -488,10 +713,63 @@ export function Quotes({
             </div>
           </div>
           {insufficient && <div style={hint}>{t("bars")}</div>}
+          {embedded && !busy && (
+            <button
+              type="button"
+              data-select-k=""
+              aria-pressed={selecting}
+              style={{
+                ...control,
+                color: selecting ? "white" : accent,
+                background: selecting ? "#117769" : "#149a8914",
+                marginBlock: 5,
+              }}
+              onClick={() => {
+                focus("");
+                if (selecting) clear();
+                else arm(true);
+              }}
+            >
+              {selecting ? "✓ " : "⌖ "}
+              {words(t.lang).range}
+            </button>
+          )}
           <Canvas
+            selecting={selecting && embedded}
+            onSpan={(pair) => {
+              focus("");
+              save(pair.map((i) => n - sliced.length + i));
+            }}
+            day={day}
+            filter={filter}
+            setFilter={setFilter}
+            news={trackEvents}
+            focus={focus}
             levels={chosenLevels}
             {...{ bars, main, sub, red, large, zh, t }}
           />
+          {!busy && embedded && (
+            <Explorer
+              embedded
+              filter={filter}
+              setFilter={setFilter}
+              selection={selection}
+              clear={clear}
+              plugin="AI US Stock Analysis"
+              activeName={line?.name}
+              windowSize={activeRange}
+              {...{
+                preview,
+                t,
+                news,
+                day,
+                focus,
+                inputActions,
+                question,
+                crypto,
+              }}
+            />
+          )}
           <div style={hint}>
             {date(sliced[0].timestamp)} – {date(last.timestamp)} ·{" "}
             {sliced.length} {t("sessions")}
@@ -614,6 +892,14 @@ export function Quotes({
             </div>
           )}
         </section>
+      )}
+      {!busy && !embedded && (
+        <Explorer
+          plugin="AI US Stock Analysis"
+          activeName={line?.name}
+          windowSize={activeRange}
+          {...{ preview, t, news, day, focus, inputActions, question, crypto }}
+        />
       )}
     </div>
   );

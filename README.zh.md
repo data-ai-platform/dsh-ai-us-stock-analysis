@@ -1,6 +1,6 @@
 # AI US Stock Analysis
 
-[English](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/blob/main/README.md) · [Mac ZIP](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.8.2/dsh-ai-us-stock-analysis-0.8.2-mac.zip) · [DSH .tgz](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.8.2/dsh-ai-us-stock-analysis-0.8.2.tgz)
+[English](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/blob/main/README.md) · [Mac ZIP](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.11.10/dsh-ai-us-stock-analysis-0.11.10-mac.zip) · [DSH .tgz](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.11.10/dsh-ai-us-stock-analysis-0.11.10.tgz)
 
 直接问 K 线或价格会优先获取轻量行情。比较、解读和风险问题会进入深度分析。行情图使用 KLineChart，支持日、周、月聚合与技术指标。仅有收盘数据时改用收益走势。范围取决于本次查询，首尾周期可能不完整。
 
@@ -16,7 +16,7 @@
 
 需要云端账号。**分析问题会发送至云端，可能消耗账号额度。** 浏览器和 DSH 需要运行在同一台电脑上。
 
-1. **Mac 桌面版**先启动一次 DSH，退出后解压 [Mac 安装包](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.8.2/dsh-ai-us-stock-analysis-0.8.2-mac.zip)，在解压目录中运行 `bash install.command`。安装脚本会备份桌面配置。也可以下载 [插件包](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.8.2/dsh-ai-us-stock-analysis-0.8.2.tgz)，在 DSH 中通过本地路径安装。两种方式任选其一。
+1. **Mac 桌面版**先启动一次 DSH，退出后解压 [Mac 安装包](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.11.10/dsh-ai-us-stock-analysis-0.11.10-mac.zip)，在解压目录中运行 `bash install.command`。安装脚本会备份桌面配置。也可以下载 [插件包](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.11.10/dsh-ai-us-stock-analysis-0.11.10.tgz)，在 DSH 中通过本地路径安装。两种方式任选其一。
 2. 重启 DSH，打开「插件 → AI US Stock Analysis → 登录授权」，在浏览器中完成登录。
 3. 发送上面的示例。插件默认请求 `deepseek-v4.1-flash`，在当前回合逐步展示可用数据，不设分析总时限。停止本轮对话会停止本地查询，云端任务可能仍会继续。
 4. 有可比的百分比指标时，可在交互图表中切换指标，也可切回报告原图并点击放大。点击「查看完整报告」进入原会话，核对计算口径或继续追问。
@@ -49,3 +49,13 @@
 登录后，在同一对话回复「已登录，请继续分析」，或点击原卡片的「继续分析」，二选一即可。两种方式共用同一任务；只说「已登录」不会提交。待提交的问题仅在插件进程内保留 30 分钟。重启或过期后请重发原问题。提交后本地保存任务标识，刷新卡片只查询原任务。
 
 宿主兼容：DSH `>=0.1.7-alpha.1`。已抽测至 `0.4.0-alpha.1`；不设人为上限，未逐版验证未来版本。地球图标可切换 12 种界面语言，手动选择仅对当前对话生效。选择自动后跟随每轮提问，原报告语言保持不变。
+
+## 资讯与区间分析
+
+询问新闻、公告或变化原因时，云端分析会按需搜索公开资讯。可在问题中注明“不要联网”。来源按报道日期显示，日期不代表事件发生日，也不能证明因果关系。点击标题会离开 DSH，打开外部网站。
+
+有每日序列时，可在报告下方拖选区间，或用两个滑块调整起止日期。区间变化按首尾观测值计算。追问需要确认发送，可能消耗额度。
+
+### 事件与日期核验
+
+请求资讯时，插件可能向限定站点读取最多七篇 HTTPS 公开文章，并为相关模型核对 DeepSeek 官方更新记录。不会向这些网站发送登录凭证或对话正文，网站可见运行 DSH 的设备的网络地址。报道日期、检索日期、数据异动分别标示。点击日期可查看详情。提问中注明“不要联网”可关闭搜索。
