@@ -62,6 +62,7 @@ test("progress preview shows real data, caps inline rows and offers inline detai
 test("host tool slot renders localized progress before the first file", async () => {
   const { outputFiles } = await build({
     entryPoints: ["src/client.tsx"],
+    loader: { ".png": "dataurl" },
     write: false,
     bundle: true,
     platform: "node",
@@ -102,6 +103,7 @@ test("host tool slot renders localized progress before the first file", async ()
 test("Chat controls follow each user turn independently of DSH and report language", async () => {
   const { outputFiles } = await build({
     entryPoints: ["src/client.tsx"],
+    loader: { ".png": "dataurl" },
     write: false,
     bundle: true,
     platform: "node",

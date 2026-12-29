@@ -1,6 +1,6 @@
 # AI US Stock Analysis
 
-[English](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/blob/main/README.md) · [Mac ZIP](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.11.10/dsh-ai-us-stock-analysis-0.11.10-mac.zip) · [DSH .tgz](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.11.10/dsh-ai-us-stock-analysis-0.11.10.tgz)
+[English](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/blob/main/README.md) · [Mac ZIP](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.11.15/dsh-ai-us-stock-analysis-0.11.15-mac.zip) · [DSH .tgz](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.11.15/dsh-ai-us-stock-analysis-0.11.15.tgz)
 
 直接问 K 线或价格会优先获取轻量行情。比较、解读和风险问题会进入深度分析。行情图使用 KLineChart，支持日、周、月聚合与技术指标。仅有收盘数据时改用收益走势。范围取决于本次查询，首尾周期可能不完整。
 
@@ -16,7 +16,7 @@
 
 需要云端账号。**分析问题会发送至云端，可能消耗账号额度。** 浏览器和 DSH 需要运行在同一台电脑上。
 
-1. **Mac 桌面版**先启动一次 DSH，退出后解压 [Mac 安装包](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.11.10/dsh-ai-us-stock-analysis-0.11.10-mac.zip)，在解压目录中运行 `bash install.command`。安装脚本会备份桌面配置。也可以下载 [插件包](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.11.10/dsh-ai-us-stock-analysis-0.11.10.tgz)，在 DSH 中通过本地路径安装。两种方式任选其一。
+1. **Mac 桌面版**先启动一次 DSH，退出后解压 [Mac 安装包](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.11.15/dsh-ai-us-stock-analysis-0.11.15-mac.zip)，在解压目录中运行 `bash install.command`。安装脚本会备份桌面配置。也可以下载 [插件包](https://github.com/data-ai-platform/dsh-ai-us-stock-analysis/releases/download/v0.11.15/dsh-ai-us-stock-analysis-0.11.15.tgz)，在 DSH 中通过本地路径安装。两种方式任选其一。
 2. 重启 DSH，打开「插件 → AI US Stock Analysis → 登录授权」，在浏览器中完成登录。
 3. 发送上面的示例。插件默认请求 `deepseek-v4.1-flash`，在当前回合逐步展示可用数据，不设分析总时限。停止本轮对话会停止本地查询，云端任务可能仍会继续。
 4. 有可比的百分比指标时，可在交互图表中切换指标，也可切回报告原图并点击放大。点击「查看完整报告」进入原会话，核对计算口径或继续追问。
@@ -59,3 +59,9 @@
 ### 事件与日期核验
 
 请求资讯时，插件可能向限定站点读取最多七篇 HTTPS 公开文章，并为相关模型核对 DeepSeek 官方更新记录。不会向这些网站发送登录凭证或对话正文，网站可见运行 DSH 的设备的网络地址。报道日期、检索日期、数据异动分别标示。点击日期可查看详情。提问中注明“不要联网”可关闭搜索。
+
+## 插件更新
+
+在插件设置中可以检查版本、查看更新记录、管理「空闲时自动安装」。默认开启自动检查，进入报告或回到 DSH 时复用 15 分钟内的检查结果，长时间运行时每小时检查一次。发现可用更新时，插件可能从该插件的 GitHub 仓库获取公开更新说明。请求中不包含对话或分析内容。
+
+市场管理的桌面 npm 包默认开启空闲自动安装，可随时关闭。桌面端通过 DSH Market 安装符合条件的 npm 版本，离开报告且空闲两分钟后才会尝试，分析或授权期间暂缓。本地安装包保留原有来源。保存工作并完全退出再打开 DSH，新版才会生效。
