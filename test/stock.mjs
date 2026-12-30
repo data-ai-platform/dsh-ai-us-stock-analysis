@@ -29,7 +29,7 @@ test("fixed US repo, default Flash model without skill, continuation only when s
   assert.throws(() => requestStock("x", "../bad"));
   let calls = 0;
   const api = makeDomeryApi(
-    { token: "mock", apiUrl: "https://domery.ai", timeoutMs: 1000 },
+    { token: "mock", apiUrl: "https://axirow.ai", timeoutMs: 1000 },
     async (_, opts) => {
       calls++;
       assert.deepEqual(JSON.parse(opts.body), {
@@ -130,7 +130,7 @@ test("render GFM tables, allow Domery charts and suppress unsafe content", async
   const html = renderToStaticMarkup(
     createElement(out.exports.Report, {
       summary: summarize(text),
-      href: "https://domery.ai/ai-chat?conversation=example",
+      href: "https://axirow.ai/ai-chat?conversation=example",
       t: (k) => k,
     }),
   );
